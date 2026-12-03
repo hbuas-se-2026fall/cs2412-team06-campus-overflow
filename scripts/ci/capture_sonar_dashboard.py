@@ -8,7 +8,6 @@
     docs/lab7/sonar-dashboard.png     项目总览截图（含 Coverage / Quality Gate）
     docs/lab7/sonar-measures.json     关键指标快照，便于核对截图数字
 """
-import base64
 import json
 import os
 import sys
@@ -61,33 +60,23 @@ def make_public():
         print("设为 public 失败（继续尝试登录）:", exc)
 
 
-def api_login_cookie():
-    """用默认 admin:admin 直接换 JWT_SESSION（绕开前端登录页）。"""
-    for auth in (None, "Basic " + base64.b64encode(b"admin:admin").decode()):
-        try:
-            _, cookies = _request("/api/authentication/login", {"login": "admin", "password": "admin"}, auth_header=auth)
-            for item in cookies:
-                if item.startswith("JWT-SESSION="):
-                    return item.split(";")[0].split("=", 1)[1]
-        except Exception as exc:  # noqa: BLE001
-            print("API 登录失败:", exc)
-    return None
-
-
 def ui_login(page):
-    """兜底：走登录页表单；新版首次登录会强制改密，一并处理。"""
+    """兜底：走登录页表单；新版首次登录会强制改密（Old Password / Password / Confirm Password），一并处理。"""
     page.goto(BASE + "/sessions/new", wait_until="domcontentloaded")
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(2000)
     if page.locator("input[name='login']").count():
         page.fill("input[name='login']", "admin")
         page.fill("input[name='password']", "admin")
         page.locator("button[type='submit'], input[type='submit']").first.click()
         page.wait_for_timeout(4000)
-    if "change-password" in page.url or page.locator("input[name='newPassword']").count():
-        page.fill("input[name='newPassword']", "Admin@12345")
-        page.fill("input[name='confirmPassword']", "Admin@12345")
+    if page.locator("input[name='oldPassword']").count() or "change-password" in page.url:
+        new_pwd = "Admin@2026Lab7"
+        page.fill("input[name='oldPassword']", "admin")
+        page.fill("input[name='password']", new_pwd)
+        page.fill("input[name='confirmPassword']", new_pwd)
+        print("检测到首次登录强制改密，已提交新密码")
         page.locator("button[type='submit'], input[type='submit']").first.click()
-        page.wait_for_timeout(3000)
+        page.wait_for_timeout(4000)
 
 
 def open_overview(page):
@@ -119,15 +108,13 @@ def main():
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--no-sandbox"])
+        # 先匿名访问（项目已设为 public 就不需要登录）；匿名被拦再走表单登录
         context = browser.new_context(viewport={"width": 1680, "height": 1050}, device_scale_factor=1)
-        cookie = api_login_cookie()
-        if cookie:
-            context.add_cookies([{"name": "JWT-SESSION", "value": cookie, "domain": "localhost", "path": "/"}])
-            print("已注入 JWT_SESSION")
         page = context.new_page()
 
         url = open_overview(page)
-        if page.locator("input[name='login']").count():
+        need_login = page.locator("input[name='login']").count() or page.locator("input[name='oldPassword']").count()
+        if need_login:
             print("页面要求登录，转表单登录")
             ui_login(page)
             url = open_overview(page)
@@ -140,6 +127,10 @@ def main():
         page.screenshot(path=OUT_PNG, full_page=False)
         print("截图已保存:", OUT_PNG, os.path.getsize(OUT_PNG), "字节")
         browser.close()
+
+        if "Coverage" not in body:
+            print("截图不是项目总览（页面里没有 Coverage），本次截图无效")
+            return 1
 
     print("覆盖率:", (values or {}).get("coverage"), "质量门:", (values or {}).get("alert_status"))
 
