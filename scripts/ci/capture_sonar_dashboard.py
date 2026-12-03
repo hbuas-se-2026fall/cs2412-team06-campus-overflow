@@ -91,9 +91,13 @@ def ui_login(page):
 
 
 def open_overview(page):
+    """新 UI 是 /project/overview，旧 UI 是 /dashboard，逐个试，直到页面上出现与门禁/覆盖率相关的区块。"""
     for path in ("/project/overview?id=%s" % KEY, "/dashboard?id=%s" % KEY):
-        page.goto(BASE + path, wait_until="domcontentloaded")
-        page.wait_for_timeout(6000)
+        try:
+            page.goto(BASE + path, wait_until="domcontentloaded", timeout=60000)
+            page.wait_for_load_state("networkidle", timeout=30000)
+        except Exception as exc:  # noqa: BLE001
+            print("页面加载等待超时:", exc)
         if page.locator("text=Quality Gate").count() or page.locator("text=Coverage").count():
             return page.url
     return page.url
@@ -105,6 +109,9 @@ def main():
         values = fetch_measures()
     except Exception as exc:  # noqa: BLE001
         print("拉取指标失败:", exc)
+    if not values or values.get("coverage") is None:
+        print("项目尚无覆盖率数据（扫描未完成或未导入 JaCoCo），不生成截图")
+        return 1
 
     make_public()
 
