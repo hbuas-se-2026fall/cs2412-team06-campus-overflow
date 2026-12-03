@@ -159,14 +159,25 @@ jobs:
             'http://localhost:9000/api/qualitygates/create' --data-urlencode 'name=Lab7-Gate')
           say "qualitygates/create http=$CODE $(cat /tmp/g.json)"
 
-          # 3) 三道条件（覆盖率 / 新增 Bug / 新增漏洞）：单条不被接受只记录、不终止，最后以 show 的门内容为准
+          # 3) 三道条件（覆盖率 / 新增 Bug / 新增漏洞）。
           add() {
             CODE=$(curl -s -o /tmp/c.json -w '%{http_code}' -u "$TOK": -X POST \
               'http://localhost:9000/api/qualitygates/create_condition' \
               -d "gateName=Lab7-Gate" -d "metric=$1" -d "op=$2" -d "error=$3")
             say "condition $1 $2 $3 http=$CODE $(cat /tmp/c.json)"
           }
-          add new_coverage LT 70
+          #    新建门会自动复制 Sonar way 的条件（new_coverage 预置 80），所以先按 Lab7 规格把覆盖率改成 70，
+          #    再补两条评级条件；单条不被接受只记录、不终止。
+          CID=$(curl -s -u "$TOK": 'http://localhost:9000/api/qualitygates/show?name=Lab7-Gate' \
+            | python3 -c 'import sys,json;d=json.load(sys.stdin);print(next((c["id"] for c in d.get("conditions",[]) if c["metric"]=="new_coverage"),""))')
+          if [ -n "$CID" ]; then
+            CODE=$(curl -s -o /tmp/u.json -w '%{http_code}' -u "$TOK": -X POST \
+              'http://localhost:9000/api/qualitygates/update_condition' \
+              -d "id=$CID" -d 'metric=new_coverage' -d 'op=LT' -d 'error=70')
+            say "update_condition new_coverage 70 http=$CODE $(cat /tmp/u.json)"
+          else
+            say "门里没有 new_coverage 条件，跳过改阈值"
+          fi
           add new_reliability_rating GT 1
           add new_security_rating GT 1
 
@@ -209,6 +220,7 @@ jobs:
             docs/lab7/sonar-dashboard.png
             docs/lab7/sonar-measures.json
             docs/lab7/sonar-setup.log
+            docs/lab7/sonar-capture.log
           if-no-files-found: warn
 
   images:

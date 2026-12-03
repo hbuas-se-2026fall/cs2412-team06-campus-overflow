@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """从 CI 内的临时 SonarQube 抓取项目总览截图与关键指标（Lab7 提交物：Sonar Dashboard 截图）。
 
-用法（在仓库根目录、SonarQube 已跑完分析后执行）：
-    SONAR_TOKEN_LOCAL=xxx python3 scripts/ci/capture_sonar_dashboard.py
+流程：拉指标 → 把项目设为 public（免登录）→ Playwright 打开项目总览 → 必要时登录（含首次强制改密）→ 截图。
+每一步都写进 docs/lab7/sonar-capture.log，失败时随 artifact 一起回捞，不用翻 Actions 日志。
 
 产物：
     docs/lab7/sonar-dashboard.png     项目总览截图（含 Coverage / Quality Gate）
     docs/lab7/sonar-measures.json     关键指标快照，便于核对截图数字
+    docs/lab7/sonar-capture.log       抓取过程日志
 """
 import json
 import os
@@ -19,6 +20,7 @@ KEY = os.environ.get("SONAR_PROJECT_KEY", "campus-overflow")
 TOKEN = os.environ.get("SONAR_TOKEN_LOCAL", "")
 OUT_PNG = os.environ.get("SONAR_SHOT_PATH", "docs/lab7/sonar-dashboard.png")
 OUT_JSON = os.environ.get("SONAR_MEASURES_PATH", "docs/lab7/sonar-measures.json")
+OUT_LOG = os.environ.get("SONAR_CAPTURE_LOG", "docs/lab7/sonar-capture.log")
 
 METRICS = ",".join([
     "alert_status", "coverage", "line_coverage", "branch_coverage",
@@ -26,15 +28,27 @@ METRICS = ",".join([
     "new_coverage", "new_bugs", "new_vulnerabilities",
 ])
 
+_lines = []
 
-def _request(path, data=None, auth_header=None, method=None):
-    url = BASE + path
+
+def log(msg):
+    print(msg)
+    _lines.append(str(msg))
+
+
+def dump_log():
+    os.makedirs(os.path.dirname(OUT_LOG), exist_ok=True)
+    with open(OUT_LOG, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(_lines) + "\n")
+
+
+def api(path, data=None, auth_header=None):
     body = urllib.parse.urlencode(data).encode() if data is not None else None
-    req = urllib.request.Request(url, data=body, method=method or ("POST" if body else "GET"))
+    req = urllib.request.Request(BASE + path, data=body, method="POST" if body else "GET")
     if auth_header:
         req.add_header("Authorization", auth_header)
     with urllib.request.urlopen(req, timeout=120) as resp:
-        return resp.read().decode("utf-8", "replace"), resp.headers.get_all("Set-Cookie") or []
+        return resp.read().decode("utf-8", "replace")
 
 
 def bearer():
@@ -42,54 +56,67 @@ def bearer():
 
 
 def fetch_measures():
-    raw, _ = _request("/api/measures/component?component=%s&metricKeys=%s" % (KEY, METRICS), auth_header=bearer())
-    payload = json.loads(raw)
+    payload = json.loads(api("/api/measures/component?component=%s&metricKeys=%s" % (KEY, METRICS), auth_header=bearer()))
     values = {m["metric"]: m.get("value") for m in payload["component"]["measures"]}
     with open(OUT_JSON, "w", encoding="utf-8") as fh:
         json.dump({"project": KEY, "measures": values}, fh, ensure_ascii=False, indent=2)
-    print("指标快照:", json.dumps(values, ensure_ascii=False))
+    log("指标快照: " + json.dumps(values, ensure_ascii=False))
     return values
 
 
 def make_public():
-    """匿名可读即可免登录截图；失败不影响后续登录兜底。"""
     try:
-        _request("/api/projects/update_visibility?project=%s&visibility=public" % KEY, auth_header=bearer())
-        print("项目已设为 public")
+        api("/api/projects/update_visibility?project=%s&visibility=public" % KEY, auth_header=bearer())
+        log("项目可见性已设为 public")
     except Exception as exc:  # noqa: BLE001
-        print("设为 public 失败（继续尝试登录）:", exc)
+        log("设为 public 失败: %r" % (exc,))
 
 
-def ui_login(page):
-    """兜底：走登录页表单；新版首次登录会强制改密（Old Password / Password / Confirm Password），一并处理。"""
-    page.goto(BASE + "/sessions/new", wait_until="domcontentloaded")
-    page.wait_for_timeout(2000)
+def input_names(page):
+    try:
+        return page.eval_on_selector_all("input", "els => els.map(e => e.name || e.type)")
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def login_flow(page):
+    """登录页 → 首次强制改密 → 回总览。字段名先探明再填，避免猜错。"""
+    page.goto(BASE + "/sessions/new", wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_timeout(1500)
+    log("登录页 url=%s inputs=%s" % (page.url, input_names(page)))
+
     if page.locator("input[name='login']").count():
         page.fill("input[name='login']", "admin")
         page.fill("input[name='password']", "admin")
-        page.locator("button[type='submit'], input[type='submit']").first.click()
+        page.keyboard.press("Enter")
         page.wait_for_timeout(4000)
-    if page.locator("input[name='oldPassword']").count() or "change-password" in page.url:
+        log("提交登录后 url=%s inputs=%s" % (page.url, input_names(page)))
+
+    names = input_names(page)
+    if "oldPassword" in names or "confirmPassword" in names:
         new_pwd = "Admin@2026Lab7"
-        page.fill("input[name='oldPassword']", "admin")
-        page.fill("input[name='password']", new_pwd)
-        page.fill("input[name='confirmPassword']", new_pwd)
-        print("检测到首次登录强制改密，已提交新密码")
-        page.locator("button[type='submit'], input[type='submit']").first.click()
-        page.wait_for_timeout(4000)
+        for name, value in (("oldPassword", "admin"), ("password", new_pwd), ("confirmPassword", new_pwd)):
+            if name in names:
+                page.fill("input[name='%s']" % name, value)
+        page.locator("button:has-text('Update'), button[type='submit']").first.click()
+        page.wait_for_timeout(5000)
+        log("提交改密后 url=%s inputs=%s" % (page.url, input_names(page)))
 
 
 def open_overview(page):
-    """新 UI 是 /project/overview，旧 UI 是 /dashboard，逐个试，直到页面上出现与门禁/覆盖率相关的区块。"""
     for path in ("/project/overview?id=%s" % KEY, "/dashboard?id=%s" % KEY):
         try:
             page.goto(BASE + path, wait_until="domcontentloaded", timeout=60000)
             page.wait_for_load_state("networkidle", timeout=30000)
         except Exception as exc:  # noqa: BLE001
-            print("页面加载等待超时:", exc)
-        if page.locator("text=Quality Gate").count() or page.locator("text=Coverage").count():
-            return page.url
-    return page.url
+            log("页面加载等待超时: %r" % (exc,))
+        body = page.inner_text("body")[:400].replace("\n", " | ")
+        log("打开 %s → url=%s inputs=%s text=%s" % (path, page.url, input_names(page), body))
+        if page.locator("input[name='login']").count() or page.locator("input[name='oldPassword']").count():
+            return False
+        if page.locator("text=Coverage").count() or page.locator("text=Quality Gate").count():
+            return True
+    return page.locator("text=Coverage").count() > 0
 
 
 def main():
@@ -97,9 +124,10 @@ def main():
     try:
         values = fetch_measures()
     except Exception as exc:  # noqa: BLE001
-        print("拉取指标失败:", exc)
+        log("拉取指标失败: %r" % (exc,))
     if not values or values.get("coverage") is None:
-        print("项目尚无覆盖率数据（扫描未完成或未导入 JaCoCo），不生成截图")
+        log("项目尚无覆盖率数据（扫描未完成或未导入 JaCoCo），不生成截图")
+        dump_log()
         return 1
 
     make_public()
@@ -108,32 +136,35 @@ def main():
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--no-sandbox"])
-        # 先匿名访问（项目已设为 public 就不需要登录）；匿名被拦再走表单登录
-        context = browser.new_context(viewport={"width": 1680, "height": 1050}, device_scale_factor=1)
-        page = context.new_page()
+        page = browser.new_context(viewport={"width": 1680, "height": 1050}, device_scale_factor=1).new_page()
 
-        url = open_overview(page)
-        need_login = page.locator("input[name='login']").count() or page.locator("input[name='oldPassword']").count()
-        if need_login:
-            print("页面要求登录，转表单登录")
-            ui_login(page)
-            url = open_overview(page)
+        ok = open_overview(page)
+        if not ok:
+            log("总览页要求登录，走登录流程")
+            login_flow(page)
+            ok = open_overview(page)
 
-        print("截图页面:", url)
-        print("页面标题:", page.title())
-        body = page.inner_text("body")[:600].replace("\n", " | ")
-        print("页面文本片段:", body)
+        body = page.inner_text("body") if ok else ""
+        log("最终 url=%s 标题=%s 含 Coverage=%s" % (page.url, page.title(), "Coverage" in body))
         os.makedirs(os.path.dirname(OUT_PNG), exist_ok=True)
         page.screenshot(path=OUT_PNG, full_page=False)
-        print("截图已保存:", OUT_PNG, os.path.getsize(OUT_PNG), "字节")
+        log("截图已保存: %s (%d 字节)" % (OUT_PNG, os.path.getsize(OUT_PNG)))
         browser.close()
 
-        if "Coverage" not in body:
-            print("截图不是项目总览（页面里没有 Coverage），本次截图无效")
-            return 1
-
-    print("覆盖率:", (values or {}).get("coverage"), "质量门:", (values or {}).get("alert_status"))
+    dump_log()
+    if "Coverage" not in body:
+        log("截图不是项目总览，本次无效")
+        return 1
+    log("覆盖率=%s 质量门=%s" % (values.get("coverage"), values.get("alert_status")))
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception:  # noqa: BLE001
+        import traceback
+        log(traceback.format_exc())
+        dump_log()
+        raise
+    sys.exit(code)
