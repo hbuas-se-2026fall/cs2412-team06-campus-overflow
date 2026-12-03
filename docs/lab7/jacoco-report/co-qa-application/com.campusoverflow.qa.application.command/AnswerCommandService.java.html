@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AnswerCommandService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Q&amp;A 问答核心 :: application（用例编排）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.qa.application.command</a> &gt; <span class="el_source">AnswerCommandService.java</span></div><h1>AnswerCommandService.java</h1><pre class="source lang-java linenums">package com.campusoverflow.qa.application.command;
+
+import com.campusoverflow.identity.api.IdentityApi;
+import com.campusoverflow.qa.api.event.AnswerAcceptedEvent;
+import com.campusoverflow.qa.api.event.AnswerEndorsedEvent;
+import com.campusoverflow.qa.api.event.AnswerSubmittedEvent;
+import com.campusoverflow.qa.api.event.ContentDeletedEvent;
+import com.campusoverflow.qa.application.port.QuestionListCache;
+import com.campusoverflow.qa.domain.Answer;
+import com.campusoverflow.qa.domain.AnswerRepository;
+import com.campusoverflow.qa.domain.MarkdownBody;
+import com.campusoverflow.qa.domain.Question;
+import com.campusoverflow.qa.domain.QuestionRepository;
+import com.campusoverflow.shared.audit.AuditTrail;
+import com.campusoverflow.shared.domain.NotFoundException;
+import com.campusoverflow.shared.event.EventIds;
+import com.campusoverflow.shared.event.IntegrationEventPublisher;
+import com.campusoverflow.shared.security.Actor;
+import java.time.Clock;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 用例：提交 / 编辑 / 删除回答，采纳最佳答案，教师认证。 */
+@Service
+public class AnswerCommandService {
+
+    private final QuestionRepository questions;
+    private final AnswerRepository answers;
+    private final IdentityApi identity;
+    private final IntegrationEventPublisher events;
+    private final QuestionListCache listCache;
+    private final AuditTrail audit;
+    private final Clock clock;
+
+    public AnswerCommandService(QuestionRepository questions, AnswerRepository answers, IdentityApi identity,
+                                IntegrationEventPublisher events, QuestionListCache listCache, AuditTrail audit,
+<span class="fc" id="L37">                                Clock clock) {</span>
+<span class="fc" id="L38">        this.questions = questions;</span>
+<span class="fc" id="L39">        this.answers = answers;</span>
+<span class="fc" id="L40">        this.identity = identity;</span>
+<span class="fc" id="L41">        this.events = events;</span>
+<span class="fc" id="L42">        this.listCache = listCache;</span>
+<span class="fc" id="L43">        this.audit = audit;</span>
+<span class="fc" id="L44">        this.clock = clock;</span>
+<span class="fc" id="L45">    }</span>
+
+    @Transactional
+    public long submit(Actor actor, long questionId, String body) {
+<span class="fc" id="L49">        Question q = loadQuestion(questionId);</span>
+<span class="fc" id="L50">        q.ensureOpenForAnswers();</span>
+<span class="fc" id="L51">        Answer saved = answers.save(Answer.submit(q, actor.userId(), MarkdownBody.ofAnswer(body), clock.instant()));</span>
+<span class="fc" id="L52">        questions.adjustAnswerCount(questionId, 1);</span>
+<span class="fc" id="L53">        listCache.invalidateAll();</span>
+<span class="fc" id="L54">        events.publish(new AnswerSubmittedEvent(EventIds.next(), clock.instant(), saved.id(), q.id(),</span>
+<span class="fc" id="L55">                actor.userId(), q.authorId(), q.title().value()));</span>
+<span class="fc" id="L56">        return saved.id();</span>
+    }
+
+    @Transactional
+    public void edit(Actor actor, long answerId, String body) {
+<span class="fc" id="L61">        Answer a = loadAnswer(answerId);</span>
+<span class="fc" id="L62">        Question q = loadQuestion(a.questionId());</span>
+<span class="fc" id="L63">        boolean manages = identity.canManageCourse(actor.userId(), q.courseId());</span>
+<span class="fc" id="L64">        a.edit(actor, manages, MarkdownBody.ofAnswer(body), clock.instant());</span>
+<span class="fc" id="L65">        answers.save(a);</span>
+<span class="fc" id="L66">    }</span>
+
+    @Transactional
+    public void delete(Actor actor, long answerId) {
+<span class="fc" id="L70">        Answer a = loadAnswer(answerId);</span>
+<span class="fc" id="L71">        Question q = loadQuestion(a.questionId());</span>
+<span class="fc" id="L72">        boolean manages = identity.canManageCourse(actor.userId(), q.courseId());</span>
+<span class="fc" id="L73">        boolean accepted = q.isAccepted(answerId);</span>
+<span class="fc" id="L74">        a.softDelete(actor, manages, accepted, clock.instant());</span>
+<span class="fc" id="L75">        answers.save(a);</span>
+<span class="fc" id="L76">        listCache.invalidateAll();</span>
+<span class="fc" id="L77">        events.publish(new ContentDeletedEvent(EventIds.next(), clock.instant(), &quot;ANSWER&quot;, a.id(), q.id()));</span>
+<span class="fc" id="L78">    }</span>
+
+    /** 场景 R-2：采纳最佳答案。状态变更与 Outbox 事件在同一事务提交；声誉结算异步进行。 */
+    @Transactional
+    public void accept(Actor actor, long questionId, long answerId) {
+<span class="fc" id="L83">        Question q = loadQuestion(questionId);</span>
+<span class="fc" id="L84">        boolean manages = identity.canManageCourse(actor.userId(), q.courseId());</span>
+<span class="fc" id="L85">        Answer a = loadAnswer(answerId);</span>
+<span class="fc" id="L86">        q.accept(a, actor, manages);</span>
+<span class="fc" id="L87">        questions.save(q);</span>
+<span class="fc" id="L88">        listCache.invalidateAll();</span>
+<span class="fc" id="L89">        audit.record(&quot;ANSWER_ACCEPTED&quot;, actor.userId(), &quot;ANSWER&quot;, String.valueOf(answerId),</span>
+                &quot;accept answer &quot; + answerId + &quot; for question &quot; + questionId);
+<span class="fc" id="L91">        events.publish(new AnswerAcceptedEvent(EventIds.next(), clock.instant(), answerId, q.id(),</span>
+<span class="fc" id="L92">                a.authorId(), q.authorId(), actor.userId(), q.title().value()));</span>
+<span class="fc" id="L93">    }</span>
+
+    @Transactional
+    public void endorse(Actor actor, long answerId) {
+<span class="fc" id="L97">        Answer a = loadAnswer(answerId);</span>
+<span class="fc" id="L98">        Question q = loadQuestion(a.questionId());</span>
+<span class="fc" id="L99">        boolean manages = identity.canManageCourse(actor.userId(), q.courseId());</span>
+<span class="fc" id="L100">        a.endorse(actor, manages);</span>
+<span class="fc" id="L101">        answers.save(a);</span>
+<span class="fc" id="L102">        events.publish(new AnswerEndorsedEvent(EventIds.next(), clock.instant(), a.id(), q.id(),</span>
+<span class="fc" id="L103">                a.authorId(), actor.userId(), q.title().value()));</span>
+<span class="fc" id="L104">    }</span>
+
+    private Question loadQuestion(long id) {
+<span class="pc" id="L107">        return questions.findById(id).orElseThrow(() -&gt; new NotFoundException(&quot;QA-4001&quot;, &quot;问题不存在&quot;));</span>
+    }
+
+    private Answer loadAnswer(long id) {
+<span class="fc" id="L111">        return answers.findById(id).orElseThrow(() -&gt; new NotFoundException(&quot;QA-4002&quot;, &quot;回答不存在&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
