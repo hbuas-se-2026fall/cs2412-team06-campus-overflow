@@ -65,9 +65,16 @@ def fetch_measures():
 
 
 def make_public():
+    """项目设为 public 后可匿名打开总览（SonarQube 默认不强制登录）。成功与否只记录，不阻断。"""
+    try:
+        api("/api/projects/update_visibility", {"project": KEY, "visibility": "public"}, auth_header=bearer())
+        log("项目可见性已设为 public")
+        return
+    except Exception as exc:  # noqa: BLE001
+        log("update_visibility 失败: %r" % (exc,))
     try:
         api("/api/projects/update_visibility?project=%s&visibility=public" % KEY, auth_header=bearer())
-        log("项目可见性已设为 public")
+        log("项目可见性已设为 public（query 形式）")
     except Exception as exc:  # noqa: BLE001
         log("设为 public 失败: %r" % (exc,))
 
@@ -79,8 +86,11 @@ def input_names(page):
         return []
 
 
+NEW_PWD = "Admin@2026Lab7"
+
+
 def login_flow(page):
-    """登录页 → 首次强制改密 → 回总览。字段名先探明再填，避免猜错。"""
+    """登录 → 首次强制改密页（/account/reset_password，字段 old_password + 两个 password）→ 回总览。"""
     page.goto(BASE + "/sessions/new", wait_until="domcontentloaded", timeout=60000)
     page.wait_for_timeout(1500)
     log("登录页 url=%s inputs=%s" % (page.url, input_names(page)))
@@ -88,19 +98,26 @@ def login_flow(page):
     if page.locator("input[name='login']").count():
         page.fill("input[name='login']", "admin")
         page.fill("input[name='password']", "admin")
-        page.keyboard.press("Enter")
+        page.locator("button:has-text('Log in'), button[type='submit']").first.click()
         page.wait_for_timeout(4000)
         log("提交登录后 url=%s inputs=%s" % (page.url, input_names(page)))
 
-    names = input_names(page)
-    if "oldPassword" in names or "confirmPassword" in names:
-        new_pwd = "Admin@2026Lab7"
-        for name, value in (("oldPassword", "admin"), ("password", new_pwd), ("confirmPassword", new_pwd)):
-            if name in names:
-                page.fill("input[name='%s']" % name, value)
-        page.locator("button:has-text('Update'), button[type='submit']").first.click()
+    if page.locator("input[name='old_password']").count():
+        page.fill("input[name='old_password']", "admin")
+        pwds = page.locator("input[name='password']")
+        pwds.nth(0).fill(NEW_PWD)
+        pwds.nth(1).fill(NEW_PWD)
+        page.locator("button:has-text('Update')").first.click()
         page.wait_for_timeout(5000)
         log("提交改密后 url=%s inputs=%s" % (page.url, input_names(page)))
+
+    # 改密后会话可能失效，需要再用新密码登录一次
+    if "sessions/new" in page.url:
+        page.fill("input[name='login']", "admin")
+        page.fill("input[name='password']", NEW_PWD)
+        page.locator("button:has-text('Log in'), button[type='submit']").first.click()
+        page.wait_for_timeout(4000)
+        log("新密码登录后 url=%s inputs=%s" % (page.url, input_names(page)))
 
 
 def open_overview(page):
@@ -112,7 +129,7 @@ def open_overview(page):
             log("页面加载等待超时: %r" % (exc,))
         body = page.inner_text("body")[:400].replace("\n", " | ")
         log("打开 %s → url=%s inputs=%s text=%s" % (path, page.url, input_names(page), body))
-        if page.locator("input[name='login']").count() or page.locator("input[name='oldPassword']").count():
+        if page.locator("input[name='login']").count() or page.locator("input[name='old_password'], input[name='oldPassword']").count() or "reset_password" in page.url:
             return False
         if page.locator("text=Coverage").count() or page.locator("text=Quality Gate").count():
             return True
