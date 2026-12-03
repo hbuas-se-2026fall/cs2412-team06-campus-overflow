@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """从 CI 内的临时 SonarQube 抓取项目总览截图与关键指标（Lab7 提交物：Sonar Dashboard 截图）。
 
-流程：拉指标 → 把项目设为 public（免登录）→ Playwright 打开项目总览 → 必要时登录（含首次强制改密）→ 截图。
+流程：拉指标 → 用 API 把 admin 默认密码改掉（否则 UI 会一直停在强制改密页）→ Playwright 登录 → 打开项目总览 → 截图。
 每一步都写进 docs/lab7/sonar-capture.log，失败时随 artifact 一起回捞，不用翻 Actions 日志。
 
 产物：
@@ -9,6 +9,7 @@
     docs/lab7/sonar-measures.json     关键指标快照，便于核对截图数字
     docs/lab7/sonar-capture.log       抓取过程日志
 """
+import base64
 import json
 import os
 import sys
@@ -21,6 +22,8 @@ TOKEN = os.environ.get("SONAR_TOKEN_LOCAL", "")
 OUT_PNG = os.environ.get("SONAR_SHOT_PATH", "docs/lab7/sonar-dashboard.png")
 OUT_JSON = os.environ.get("SONAR_MEASURES_PATH", "docs/lab7/sonar-measures.json")
 OUT_LOG = os.environ.get("SONAR_CAPTURE_LOG", "docs/lab7/sonar-capture.log")
+
+NEW_PWD = "Admin@2026Lab7"
 
 METRICS = ",".join([
     "alert_status", "coverage", "line_coverage", "branch_coverage",
@@ -64,19 +67,17 @@ def fetch_measures():
     return values
 
 
-def make_public():
-    """项目设为 public 后可匿名打开总览（SonarQube 默认不强制登录）。成功与否只记录，不阻断。"""
+def change_admin_password():
+    """把默认 admin/admin 改掉：UI 登录后若仍用默认密码，SonarQube 会锁在 /account/reset_password。"""
     try:
-        api("/api/projects/update_visibility", {"project": KEY, "visibility": "public"}, auth_header=bearer())
-        log("项目可见性已设为 public")
-        return
+        api("/api/users/change_password",
+            {"login": "admin", "previousPassword": "admin", "password": NEW_PWD},
+            auth_header="Basic " + base64.b64encode(b"admin:admin").decode())
+        log("API 改密成功（admin 默认密码已更新）")
+        return True
     except Exception as exc:  # noqa: BLE001
-        log("update_visibility 失败: %r" % (exc,))
-    try:
-        api("/api/projects/update_visibility?project=%s&visibility=public" % KEY, auth_header=bearer())
-        log("项目可见性已设为 public（query 形式）")
-    except Exception as exc:  # noqa: BLE001
-        log("设为 public 失败: %r" % (exc,))
+        log("API 改密失败: %r" % (exc,))
+        return False
 
 
 def input_names(page):
@@ -86,38 +87,30 @@ def input_names(page):
         return []
 
 
-NEW_PWD = "Admin@2026Lab7"
-
-
-def login_flow(page):
-    """登录 → 首次强制改密页（/account/reset_password，字段 old_password + 两个 password）→ 回总览。"""
+def do_login(page, password):
     page.goto(BASE + "/sessions/new", wait_until="domcontentloaded", timeout=60000)
     page.wait_for_timeout(1500)
-    log("登录页 url=%s inputs=%s" % (page.url, input_names(page)))
-
     if page.locator("input[name='login']").count():
         page.fill("input[name='login']", "admin")
-        page.fill("input[name='password']", "admin")
+        page.fill("input[name='password']", password)
         page.locator("button:has-text('Log in'), button[type='submit']").first.click()
-        page.wait_for_timeout(4000)
-        log("提交登录后 url=%s inputs=%s" % (page.url, input_names(page)))
+        page.wait_for_timeout(4500)
+    log("登录后 url=%s inputs=%s" % (page.url, input_names(page)))
 
-    if page.locator("input[name='old_password']").count():
-        page.fill("input[name='old_password']", "admin")
-        pwds = page.locator("input[name='password']")
-        pwds.nth(0).fill(NEW_PWD)
-        pwds.nth(1).fill(NEW_PWD)
-        page.locator("button:has-text('Update')").first.click()
-        page.wait_for_timeout(5000)
-        log("提交改密后 url=%s inputs=%s" % (page.url, input_names(page)))
 
-    # 改密后会话可能失效，需要再用新密码登录一次
-    if "sessions/new" in page.url:
-        page.fill("input[name='login']", "admin")
-        page.fill("input[name='password']", NEW_PWD)
-        page.locator("button:has-text('Log in'), button[type='submit']").first.click()
-        page.wait_for_timeout(4000)
-        log("新密码登录后 url=%s inputs=%s" % (page.url, input_names(page)))
+def handle_reset_password(page):
+    """极端兜底：万一还停在改密页，按可见字段填一遍。"""
+    old = page.locator("input[name='old_password']")
+    if not old.count():
+        return False
+    old.fill("admin")
+    visible_pwds = page.locator("input[name='password']:visible")
+    for i in range(visible_pwds.count()):
+        visible_pwds.nth(i).fill(NEW_PWD)
+    page.locator("button:has-text('Update')").first.click()
+    page.wait_for_timeout(5000)
+    log("改密页提交后 url=%s" % page.url)
+    return True
 
 
 def open_overview(page):
@@ -128,12 +121,12 @@ def open_overview(page):
         except Exception as exc:  # noqa: BLE001
             log("页面加载等待超时: %r" % (exc,))
         body = page.inner_text("body")[:400].replace("\n", " | ")
-        log("打开 %s → url=%s inputs=%s text=%s" % (path, page.url, input_names(page), body))
-        if page.locator("input[name='login']").count() or page.locator("input[name='old_password'], input[name='oldPassword']").count() or "reset_password" in page.url:
+        log("打开 %s → url=%s text=%s" % (path, page.url, body))
+        if page.locator("input[name='login']").count() or page.locator("input[name='old_password']").count():
             return False
-        if page.locator("text=Coverage").count() or page.locator("text=Quality Gate").count():
+        if "Coverage" in body or "Quality Gate" in body:
             return True
-    return page.locator("text=Coverage").count() > 0
+    return False
 
 
 def main():
@@ -147,25 +140,30 @@ def main():
         dump_log()
         return 1
 
-    make_public()
+    pwd_changed = change_admin_password()
 
     from playwright.sync_api import sync_playwright
 
+    body = ""
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--no-sandbox"])
         page = browser.new_context(viewport={"width": 1680, "height": 1050}, device_scale_factor=1).new_page()
 
-        ok = open_overview(page)
-        if not ok:
-            log("总览页要求登录，走登录流程")
-            login_flow(page)
-            ok = open_overview(page)
+        # SonarQube 新版默认不允许匿名浏览，直接登录；登录用改过的密码
+        do_login(page, NEW_PWD if pwd_changed else "admin")
+        handle_reset_password(page)
 
-        body = page.inner_text("body") if ok else ""
+        if not open_overview(page):
+            # 改密后会话失效时，再用新密码登一次
+            do_login(page, NEW_PWD)
+            handle_reset_password(page)
+            open_overview(page)
+
+        body = page.inner_text("body") if page.url else ""
         log("最终 url=%s 标题=%s 含 Coverage=%s" % (page.url, page.title(), "Coverage" in body))
         os.makedirs(os.path.dirname(OUT_PNG), exist_ok=True)
         page.screenshot(path=OUT_PNG, full_page=False)
-        log("截图已保存: %s (%d 字节)" % (OUT_PNG, os.path.getsize(OUT_PNG)))
+        log("截图已保存: %s" % OUT_PNG)
         browser.close()
 
     dump_log()
