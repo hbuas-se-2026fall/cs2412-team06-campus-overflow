@@ -15,7 +15,7 @@
 
 同目录另存两份机器可读证据：
 
-- `sonar-qualitygate.log`：`/api/qualitygates/show?name=Lab7-Gate` 的原始返回，6 条条件（`new_coverage LT 70`、`new_reliability_rating GT 1`、`new_security_rating GT 1`、`new_duplicated_lines_density GT 3`、`new_security_hotspots_reviewed LT 100`、`new_violations GT 0`），`isDefault=true`。
+- `sonar-qualitygate.txt`：`/api/qualitygates/show?name=Lab7-Gate` 的原始返回，6 条条件（`new_coverage LT 70`、`new_reliability_rating GT 1`、`new_security_rating GT 1`、`new_duplicated_lines_density GT 3`、`new_security_hotspots_reviewed LT 100`、`new_violations GT 0`），`isDefault=true`。
 - `sonar-measures.json`：本次扫描的指标快照（`coverage 38.9`、`bugs 1`、`vulnerabilities 8`、`ncloc 8065`、`alert_status OK`）。
 
 **口径提醒（重要）**：Sonar 与 JaCoCo 不是一把尺子。Sonar 的 38.9% 以 27 个模块全部源码（8065 行）为分母，含无单测的 infrastructure / interfaces 等模块；JaCoCo 只统计产出执行数据的 8 个模块，行覆盖 58.9%、指令覆盖 77.1%。门禁只对**新增代码**判定，存量债（1 Bug + 8 Security issue、整体覆盖率偏低）已登记在 issue #39 / 后续重构任务，不在本 Lab 修复范围内。若把门禁改成整体口径（去掉 `new_` 前缀），当前必然红——这是有意保留的取舍，不是配置错误。
