@@ -22,9 +22,9 @@ PR #50 尚未合并，分支上那张截图的 blob 仍是最早那版（`3bc056
 
 | 文件 | PR | 评审人 | 结论 | 实质意见 |
 | --- | --- | --- | --- | --- |
-| `reviews/45-xh314159261.pdf` | #45 声誉域边界用例 | 王 `xh314159261` | APPROVED | 5 条 |
-| `reviews/46-baga1234-q.pdf` | #46 Checkstyle 门禁 + 评审清单 | PO `baga1234-q` | COMMENTED（合并后补评） | 6 条 |
-| `reviews/47-baga1234-q.pdf` | #47 契约测试 | PO `baga1234-q` | 3 轮：要求修改 → 要求修改 → 通过 | 3 轮合计 12 条 |
+| `reviews/45-xh314159261.pdf` | #45 声誉域边界用例 | 王 `xh314159261` | APPROVED | 5 条主意见 + 2 条补充 |
+| `reviews/46-baga1234-q.pdf` | #46 Checkstyle 门禁 + 评审清单 | PO `baga1234-q` | COMMENTED（合并后补评） | 5 条建议 + 1 条疑问 |
+| `reviews/47-baga1234-q.pdf` | #47 契约测试 | PO `baga1234-q` | 3 轮：要求修改 → 要求修改 → 通过 | 一审 4 条阻塞、二审追加证据、终审 2 条确认 |
 | `reviews/50-baga1234-q.pdf` | #50 SonarQube 门禁 | PO `baga1234-q` | CHANGES_REQUESTED | 4 条（B1–B4）+ 拆分建议 |
 
 覆盖的跨成员配对：王 → 龙、PO → 王、PO → 何、PO → 从，共 4 组，满足 Lab7「≥4 次跨成员评审」。每份 PDF 首部列出 PR、作者、评审人、改动规模、合并提交与轮次，正文为 GitHub 评审原文，末尾附评审记录 ID 与链接，可直接追溯到原页面。
