@@ -1,0 +1,9 @@
+# 构建上下文瘦身：镜像里只需要源码、pom、config 与前端 package 文件
+.git
+.github
+docs
+**/target
+**/node_modules
+frontend/dist
+deploy/.env
+*.log
