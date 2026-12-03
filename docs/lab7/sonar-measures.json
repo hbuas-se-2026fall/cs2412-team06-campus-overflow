@@ -1,0 +1,15 @@
+{
+  "project": "campus-overflow",
+  "measures": {
+    "coverage": "38.9",
+    "alert_status": "OK",
+    "bugs": "1",
+    "code_smells": "3",
+    "branch_coverage": "58.6",
+    "new_vulnerabilities": null,
+    "ncloc": "8065",
+    "vulnerabilities": "8",
+    "line_coverage": "35.2",
+    "new_bugs": null
+  }
+}
