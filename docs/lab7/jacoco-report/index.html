@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Lab7 JaCoCo 覆盖率报告</title>
+<style>
+body{font-family:"Microsoft YaHei",sans-serif;font-size:14px;color:#1a1a1a;margin:32px;line-height:1.7}
+h1{font-size:22px;margin:0 0 6px} .sub{color:#666;font-size:13px;margin-bottom:18px}
+table{border-collapse:collapse;font-size:13px} th,td{border:1px solid #ccc;padding:6px 10px} th{background:#f2f2f2}
+.n{text-align:right} .sum{margin-top:16px;padding:10px 12px;background:#f7f7f7;border-left:4px solid #444}
+.note{margin-top:12px;font-size:12.5px;color:#555}
+</style></head><body>
+<h1>Lab7 JaCoCo 覆盖率报告</h1>
+<div class="sub">来源：<code>mvn -B -f backend/pom.xml verify -DskipITs</code>（main <code>7e9ad34</code>，JDK 21），各模块 <code>target/site/jacoco/index.html</code> 原样归档。</div>
+<table><thead><tr><th>模块</th><th>说明</th><th>指令覆盖</th><th>行覆盖</th><th>分支覆盖</th><th>完整报告</th></tr></thead><tbody><tr><td>co-shared-kernel</td><td>共享内核</td><td class='n'>11.9%</td><td class='n'>6.5%</td><td class='n'>15%</td><td><a href='co-shared-kernel/index.html'>打开报告</a></td></tr><tr><td>co-identity-domain</td><td>Identity 领域层</td><td class='n'>78.2%</td><td class='n'>49.4%</td><td class='n'>60%</td><td><a href='co-identity-domain/index.html'>打开报告</a></td></tr><tr><td>co-identity-application</td><td>Identity 应用层</td><td class='n'>—</td><td class='n'>—</td><td class='n'>—</td><td>该模块无单测执行数据</td></tr><tr><td>co-qa-domain</td><td>Q&amp;A 领域层</td><td class='n'>81.4%</td><td class='n'>59.0%</td><td class='n'>72%</td><td><a href='co-qa-domain/index.html'>打开报告</a></td></tr><tr><td>co-qa-application</td><td>Q&amp;A 应用层</td><td class='n'>98.0%</td><td class='n'>84.4%</td><td class='n'>75%</td><td><a href='co-qa-application/index.html'>打开报告</a></td></tr><tr><td>co-reputation-domain</td><td>Reputation 领域层</td><td class='n'>97.4%</td><td class='n'>92.9%</td><td class='n'>94%</td><td><a href='co-reputation-domain/index.html'>打开报告</a></td></tr><tr><td>co-reputation-application</td><td>Reputation 应用层</td><td class='n'>45.2%</td><td class='n'>34.7%</td><td class='n'>33%</td><td><a href='co-reputation-application/index.html'>打开报告</a></td></tr><tr><td>co-discovery-domain</td><td>Discovery 领域层</td><td class='n'>75.3%</td><td class='n'>54.9%</td><td class='n'>73%</td><td><a href='co-discovery-domain/index.html'>打开报告</a></td></tr><tr><td>co-discovery-application</td><td>Discovery 应用层</td><td class='n'>—</td><td class='n'>—</td><td class='n'>—</td><td>该模块无单测执行数据</td></tr></tbody></table>
+<div class="sum">按行加权合计：指令覆盖 <b>77.1%</b>（4685/6076），行覆盖 <b>58.9%</b>（334/567）。</div>
+<div class="note">
+口径说明：<br>
+1. 父 pom 的 <code>jacoco:check</code> 用的是 JaCoCo 默认计数器 <b>INSTRUCTION</b>，阈值 <code>domain.coverage.minimum=0.70</code>，所以 CI 的「覆盖率门禁」判的是<b>指令覆盖</b>，不是行覆盖。<br>
+2. Lab7 原文要求「单测覆盖率达到 70% 以上」，通常按行覆盖率判读——按行看，上述模块合计 <b>58.9%</b>，尚未达标。这一差距是 Lab8 及后续补测的依据。<br>
+3. 只统计本次构建真正产出执行数据的模块；<code>infrastructure</code> / <code>interfaces</code> / <code>co-bootstrap</code> 等无单测的模块未纳入，不等同于全仓库覆盖率。
+</div>
+</body></html>
