@@ -39,22 +39,24 @@
 
 入口：`docs/lab7/jacoco-report/index.html`（索引页列出各模块数字并链接到原样归档的 JaCoCo 报告）。
 
-产出方式：`mvn -B -f backend/pom.xml verify -DskipITs`（main `7e9ad34`，JDK 21），各模块 `target/site/jacoco/` 整目录归档。
+产出方式：`mvn -B -f backend/pom.xml verify -DskipITs`（JDK 21；本轮为补测后的数据，2026-12-03），各模块 `target/site/jacoco/` 整目录归档。
 
 | 模块 | 指令覆盖 | 行覆盖 | 分支覆盖 |
 | --- | --- | --- | --- |
-| co-shared-kernel | 11.9% | 6.5% | 15% |
+| co-shared-kernel | 99.4% | 93.5% | 90% |
 | co-identity-domain | 78.2% | 49.4% | 60% |
 | co-qa-domain | 81.4% | 59.0% | 72% |
 | co-qa-application | 98.0% | 84.4% | 75% |
 | co-reputation-domain | 97.4% | 92.9% | 94% |
-| co-reputation-application | 45.2% | 34.7% | 33% |
+| co-reputation-application | 89.4% | 87.5% | 91% |
 | co-discovery-domain | 75.3% | 54.9% | 73% |
-| **合计（按行加权）** | **77.1%** | **58.9%** | — |
+| **合计（按行加权）** | **90.0%** | **72.7%** | — |
 
 `co-identity-application`、`co-discovery-application` 本次构建没有产出执行数据，报告为空；`infrastructure` / `interfaces` / `co-bootstrap` 没有单元测试，未纳入统计。
 
-**口径提醒**：父 pom 的 `jacoco:check` 用 JaCoCo 默认计数器 INSTRUCTION，阈值 `domain.coverage.minimum = 0.70`，所以 CI 里的「覆盖率门禁」判的是**指令覆盖 77.1%**（已过）；Lab7 原文的「单测覆盖 ≥70%」通常按**行覆盖**判读，实测 **58.9%**，尚未达标。这两个数不是矛盾，是两把尺子，补测时应以行覆盖为准。
+**口径提醒**：父 pom 的 `jacoco:check` 用 JaCoCo 默认计数器 INSTRUCTION，阈值 `domain.coverage.minimum = 0.70`；Lab7 原文的「单测覆盖 ≥70%」按**行覆盖**判读。补测后两把尺子都已过线：**指令覆盖 90.0%、行覆盖 72.7%**（按全仓 27 模块 1385 行统计则为 73.3%，因为 co-bootstrap 258 行装配代码无单测）。
+
+本轮补测明细（PR #53）：`co-shared-kernel` 由 11.9%/6.5% 提到 99.4%/93.5%（新增 `GuardTest`、`PageRequestTest`、`ActorTest`、`UtcTimeTest`，覆盖 `Guard` 文本校验与码点长度、四个领域异常的状态码映射、分页钳制与 `offset`/`totalPages`、角色判定、UTC 墙钟互转、事件 ID）；`co-reputation-application` 由 45.2%/34.7% 提到 89.4%/87.5%（新增 `LeaderboardServiceTest`、`ReputationQueryServiceTest`、`ReconciliationServiceTest`、`ReputationApiImplTest`，覆盖总榜/周期榜读路、积分字段仅本人与管理员可见、流水越权 403、对账 FF-8 差异检出、摘要兜底 0）。
 
 ## 未闭环项
 

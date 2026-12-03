@@ -7,21 +7,21 @@ import java.io.Serializable;
  * 发起当前操作的主体。由接口层从安全上下文中解析后显式传入应用服务，
  * 应用层与领域层因此不依赖 Spring Security，也便于单元测试构造任意身份。
  */
-<span class="nc" id="L10">public record Actor(long userId, String displayName, Role role) implements Serializable {</span>
+<span class="fc" id="L10">public record Actor(long userId, String displayName, Role role) implements Serializable {</span>
 
     @Serial
     private static final long serialVersionUID = 1L;
 
     public boolean isAdmin() {
-<span class="nc bnc" id="L16" title="All 2 branches missed.">        return role == Role.ADMIN;</span>
+<span class="fc bfc" id="L16" title="All 2 branches covered.">        return role == Role.ADMIN;</span>
     }
 
     public boolean isTeacherOrAdmin() {
-<span class="nc bnc" id="L20" title="All 4 branches missed.">        return role == Role.TEACHER || role == Role.ADMIN;</span>
+<span class="fc bfc" id="L20" title="All 4 branches covered.">        return role == Role.TEACHER || role == Role.ADMIN;</span>
     }
 
     public boolean is(long otherUserId) {
-<span class="nc bnc" id="L24" title="All 2 branches missed.">        return userId == otherUserId;</span>
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        return userId == otherUserId;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

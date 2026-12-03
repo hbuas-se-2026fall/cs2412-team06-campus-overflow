@@ -14,11 +14,11 @@ public final class UtcTime {
     }
 
     public static LocalDateTime toDb(Instant instant) {
-<span class="nc bnc" id="L17" title="All 2 branches missed.">        return instant == null ? null : LocalDateTime.ofInstant(instant, ZoneOffset.UTC);</span>
+<span class="fc bfc" id="L17" title="All 2 branches covered.">        return instant == null ? null : LocalDateTime.ofInstant(instant, ZoneOffset.UTC);</span>
     }
 
     public static Instant fromDb(LocalDateTime value) {
-<span class="nc bnc" id="L21" title="All 2 branches missed.">        return value == null ? null : value.toInstant(ZoneOffset.UTC);</span>
+<span class="fc bfc" id="L21" title="All 2 branches covered.">        return value == null ? null : value.toInstant(ZoneOffset.UTC);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

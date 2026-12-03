@@ -24,37 +24,37 @@ public class ReputationQueryService {
     private final IdentityApi identity;
 
     public ReputationQueryService(ReputationAccountRepository accounts, LedgerRepository ledger,
-<span class="nc" id="L27">                                  BadgeRepository badges, IdentityApi identity) {</span>
-<span class="nc" id="L28">        this.accounts = accounts;</span>
-<span class="nc" id="L29">        this.ledger = ledger;</span>
-<span class="nc" id="L30">        this.badges = badges;</span>
-<span class="nc" id="L31">        this.identity = identity;</span>
-<span class="nc" id="L32">    }</span>
+<span class="fc" id="L27">                                  BadgeRepository badges, IdentityApi identity) {</span>
+<span class="fc" id="L28">        this.accounts = accounts;</span>
+<span class="fc" id="L29">        this.ledger = ledger;</span>
+<span class="fc" id="L30">        this.badges = badges;</span>
+<span class="fc" id="L31">        this.identity = identity;</span>
+<span class="fc" id="L32">    }</span>
 
     public ReputationProfileView profile(long userId, Actor viewerOrNull) {
-<span class="nc" id="L35">        ReputationAccount account = accounts.findByUserId(userId)</span>
-<span class="nc" id="L36">                .orElseThrow(() -&gt; new NotFoundException(&quot;ACCOUNT_NOT_FOUND&quot;, &quot;用户 &quot; + userId + &quot; 没有声誉账户&quot;));</span>
-<span class="nc" id="L37">        UserSummary user = identity.findUser(userId)</span>
-<span class="nc" id="L38">                .orElseThrow(() -&gt; new NotFoundException(&quot;USER_NOT_FOUND&quot;, &quot;用户 &quot; + userId + &quot; 不存在&quot;));</span>
-<span class="nc" id="L39">        var userBadges = badges.findByUser(userId).stream()</span>
-<span class="nc" id="L40">                .map(b -&gt; new ReputationProfileView.BadgeView(b.type().name(), b.type().displayName(),</span>
-<span class="nc" id="L41">                        b.type().description(), b.awardedAt()))</span>
-<span class="nc" id="L42">                .toList();</span>
-<span class="nc bnc" id="L43" title="All 2 branches missed.">        boolean isSelfOrAdmin = viewerOrNull != null</span>
-<span class="nc bnc" id="L44" title="All 4 branches missed.">                &amp;&amp; (viewerOrNull.userId() == userId || viewerOrNull.isAdmin());</span>
-<span class="nc bnc" id="L45" title="All 2 branches missed.">        Integer avail = isSelfOrAdmin ? account.availablePoints() : null;</span>
-<span class="nc bnc" id="L46" title="All 2 branches missed.">        Integer frozen = isSelfOrAdmin ? account.frozenPoints() : null;</span>
-<span class="nc" id="L47">        return new ReputationProfileView(userId, user.displayName(), account.reputation(), avail, frozen, userBadges);</span>
+<span class="fc" id="L35">        ReputationAccount account = accounts.findByUserId(userId)</span>
+<span class="fc" id="L36">                .orElseThrow(() -&gt; new NotFoundException(&quot;ACCOUNT_NOT_FOUND&quot;, &quot;用户 &quot; + userId + &quot; 没有声誉账户&quot;));</span>
+<span class="fc" id="L37">        UserSummary user = identity.findUser(userId)</span>
+<span class="fc" id="L38">                .orElseThrow(() -&gt; new NotFoundException(&quot;USER_NOT_FOUND&quot;, &quot;用户 &quot; + userId + &quot; 不存在&quot;));</span>
+<span class="fc" id="L39">        var userBadges = badges.findByUser(userId).stream()</span>
+<span class="fc" id="L40">                .map(b -&gt; new ReputationProfileView.BadgeView(b.type().name(), b.type().displayName(),</span>
+<span class="fc" id="L41">                        b.type().description(), b.awardedAt()))</span>
+<span class="fc" id="L42">                .toList();</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        boolean isSelfOrAdmin = viewerOrNull != null</span>
+<span class="fc bfc" id="L44" title="All 4 branches covered.">                &amp;&amp; (viewerOrNull.userId() == userId || viewerOrNull.isAdmin());</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        Integer avail = isSelfOrAdmin ? account.availablePoints() : null;</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        Integer frozen = isSelfOrAdmin ? account.frozenPoints() : null;</span>
+<span class="fc" id="L47">        return new ReputationProfileView(userId, user.displayName(), account.reputation(), avail, frozen, userBadges);</span>
     }
 
     /** 声誉流水属于个人数据：仅本人与管理员可查看。 */
     public PageResult&lt;LedgerEntryView&gt; ledger(long userId, Actor viewer, PageRequest page) {
-<span class="nc bnc" id="L52" title="All 4 branches missed.">        if (viewer.userId() != userId &amp;&amp; !viewer.isAdmin()) {</span>
-<span class="nc" id="L53">            throw new ForbiddenException(&quot;FORBIDDEN&quot;, &quot;只能查看自己的声誉流水&quot;);</span>
+<span class="fc bfc" id="L52" title="All 4 branches covered.">        if (viewer.userId() != userId &amp;&amp; !viewer.isAdmin()) {</span>
+<span class="fc" id="L53">            throw new ForbiddenException(&quot;FORBIDDEN&quot;, &quot;只能查看自己的声誉流水&quot;);</span>
         }
-<span class="nc" id="L55">        return ledger.findByUser(userId, page)</span>
-<span class="nc" id="L56">                .map(e -&gt; new LedgerEntryView(e.id(), e.reason().name(), e.reason().label(), e.delta(),</span>
-<span class="nc" id="L57">                        e.refType(), e.refId(), e.createdAt()));</span>
+<span class="fc" id="L55">        return ledger.findByUser(userId, page)</span>
+<span class="fc" id="L56">                .map(e -&gt; new LedgerEntryView(e.id(), e.reason().name(), e.reason().label(), e.delta(),</span>
+<span class="fc" id="L57">                        e.refType(), e.refId(), e.createdAt()));</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

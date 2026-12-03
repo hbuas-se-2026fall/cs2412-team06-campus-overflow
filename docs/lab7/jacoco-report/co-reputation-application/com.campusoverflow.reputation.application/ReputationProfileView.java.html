@@ -4,10 +4,10 @@ import java.time.Instant;
 import java.util.List;
 
 /** 声誉档案。积分字段仅本人可见，他人查看时为 null。 */
-<span class="nc" id="L7">public record ReputationProfileView(long userId, String displayName, int reputation, Integer availablePoints,</span>
+<span class="fc" id="L7">public record ReputationProfileView(long userId, String displayName, int reputation, Integer availablePoints,</span>
                                     Integer frozenPoints, List&lt;BadgeView&gt; badges) {
 
-<span class="nc" id="L10">    public record BadgeView(String code, String name, String description, Instant awardedAt) {</span>
+<span class="fc" id="L10">    public record BadgeView(String code, String name, String description, Instant awardedAt) {</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

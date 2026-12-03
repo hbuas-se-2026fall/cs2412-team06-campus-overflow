@@ -3,12 +3,12 @@
 /** 与当前资源状态冲突，如重复注册、重复采纳（映射为 409）。 */
 public class ConflictException extends DomainException {
     public ConflictException(String code, String message) {
-<span class="nc" id="L6">        super(code, message);</span>
-<span class="nc" id="L7">    }</span>
+<span class="fc" id="L6">        super(code, message);</span>
+<span class="fc" id="L7">    }</span>
 
     @Override
     public int suggestedStatus() {
-<span class="nc" id="L11">        return 409;</span>
+<span class="fc" id="L11">        return 409;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
