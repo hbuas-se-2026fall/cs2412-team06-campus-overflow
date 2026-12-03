@@ -114,19 +114,34 @@ def handle_reset_password(page):
 
 
 def open_overview(page):
+    """打开项目总览；判据用 DOM 里的层级信号，不看正文前几百字（导航文案会抢先占满）。"""
     for path in ("/project/overview?id=%s" % KEY, "/dashboard?id=%s" % KEY):
         try:
             page.goto(BASE + path, wait_until="domcontentloaded", timeout=60000)
             page.wait_for_load_state("networkidle", timeout=30000)
         except Exception as exc:  # noqa: BLE001
             log("页面加载等待超时: %r" % (exc,))
-        body = page.inner_text("body")[:400].replace("\n", " | ")
-        log("打开 %s → url=%s text=%s" % (path, page.url, body))
+        log("打开 %s → url=%s" % (path, page.url))
         if page.locator("input[name='login']").count() or page.locator("input[name='old_password']").count():
             return False
-        if "Coverage" in body or "Quality Gate" in body:
+        if page.locator("text=Quality gate").count() or page.locator("text=Overall Code").count():
             return True
     return False
+
+
+def switch_to_overall(page):
+    """总览默认停在 New Code 页；Lab7 截图要看整体代码的覆盖率与门禁，所以切到 Overall Code。"""
+    try:
+        if page.locator("button:has-text('Dismiss')").count():
+            page.locator("button:has-text('Dismiss')").first.click()
+            page.wait_for_timeout(800)
+    except Exception:  # noqa: BLE001
+        pass
+    tab = page.locator("text=Overall Code").first
+    if tab.count():
+        tab.click()
+        page.wait_for_timeout(3000)
+        log("已切到 Overall Code 页签")
 
 
 def main():
@@ -159,7 +174,8 @@ def main():
             handle_reset_password(page)
             open_overview(page)
 
-        body = page.inner_text("body") if page.url else ""
+        switch_to_overall(page)
+        body = page.inner_text("body")
         log("最终 url=%s 标题=%s 含 Coverage=%s" % (page.url, page.title(), "Coverage" in body))
         os.makedirs(os.path.dirname(OUT_PNG), exist_ok=True)
         page.screenshot(path=OUT_PNG, full_page=False)
@@ -167,7 +183,7 @@ def main():
         browser.close()
 
     dump_log()
-    if "Coverage" not in body:
+    if "Coverage" not in body and "Quality gate" not in body:
         log("截图不是项目总览，本次无效")
         return 1
     log("覆盖率=%s 质量门=%s" % (values.get("coverage"), values.get("alert_status")))
