@@ -3,12 +3,12 @@
 /** 当前操作者无权执行该操作（映射为 403）。领域级授权失败时抛出。 */
 public class ForbiddenException extends DomainException {
     public ForbiddenException(String code, String message) {
-<span class="nc" id="L6">        super(code, message);</span>
-<span class="nc" id="L7">    }</span>
+<span class="fc" id="L6">        super(code, message);</span>
+<span class="fc" id="L7">    }</span>
 
     @Override
     public int suggestedStatus() {
-<span class="nc" id="L11">        return 403;</span>
+<span class="fc" id="L11">        return 403;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

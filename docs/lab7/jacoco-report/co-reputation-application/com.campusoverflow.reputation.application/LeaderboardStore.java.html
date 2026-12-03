@@ -6,7 +6,7 @@ import java.util.List;
 /** 排行榜存储端口（实现：Redis ZSET，ADR 讨论见 8.x 缓存章节）。 */
 public interface LeaderboardStore {
 
-<span class="nc" id="L9">    record Entry(long userId, long score) {</span>
+<span class="fc" id="L9">    record Entry(long userId, long score) {</span>
     }
 
     void increment(long userId, int delta, Instant at);

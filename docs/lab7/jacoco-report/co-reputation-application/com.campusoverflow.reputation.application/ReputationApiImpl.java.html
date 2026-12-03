@@ -16,21 +16,21 @@ public class ReputationApiImpl implements ReputationApi {
 
     private final ReputationAccountRepository accounts;
 
-<span class="nc" id="L19">    public ReputationApiImpl(ReputationAccountRepository accounts) {</span>
-<span class="nc" id="L20">        this.accounts = accounts;</span>
-<span class="nc" id="L21">    }</span>
+<span class="fc" id="L19">    public ReputationApiImpl(ReputationAccountRepository accounts) {</span>
+<span class="fc" id="L20">        this.accounts = accounts;</span>
+<span class="fc" id="L21">    }</span>
 
     @Override
     public ReputationSummary summary(long userId) {
-<span class="nc" id="L25">        return accounts.findByUserId(userId)</span>
-<span class="nc" id="L26">                .map(a -&gt; new ReputationSummary(a.userId(), a.reputation()))</span>
-<span class="nc" id="L27">                .orElse(new ReputationSummary(userId, 0));</span>
+<span class="fc" id="L25">        return accounts.findByUserId(userId)</span>
+<span class="fc" id="L26">                .map(a -&gt; new ReputationSummary(a.userId(), a.reputation()))</span>
+<span class="fc" id="L27">                .orElse(new ReputationSummary(userId, 0));</span>
     }
 
     @Override
     public Map&lt;Long, Integer&gt; reputations(Collection&lt;Long&gt; userIds) {
-<span class="nc" id="L32">        return accounts.findAllByUserId(userIds).stream()</span>
-<span class="nc" id="L33">                .collect(Collectors.toMap(ReputationAccount::userId, ReputationAccount::reputation));</span>
+<span class="fc" id="L32">        return accounts.findAllByUserId(userIds).stream()</span>
+<span class="fc" id="L33">                .collect(Collectors.toMap(ReputationAccount::userId, ReputationAccount::reputation));</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
