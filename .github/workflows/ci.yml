@@ -193,12 +193,17 @@ jobs:
           curl -fsS http://localhost/healthz
           curl -fsS -o /dev/null -w 'index=%{http_code}\n' http://localhost/
           curl -fsS -o /dev/null -w 'spa-fallback=%{http_code}\n' http://localhost/some/spa/route
-          curl -fsS -o /dev/null -w 'api=%{http_code}\n' http://localhost/api/v1/questions?size=5
+          code=$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost/api/v1/questions?size=5')
+          echo "api=$code"
+          test "$code" = "200"
+          code=$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost/api/v1/tags/popular')
+          echo "tags=$code"
+          test "$code" = "200"
       - name: 打真实流量（供 Grafana 出数）
         run: |
           for i in $(seq 1 40); do
-            curl -s -o /dev/null http://localhost/api/v1/questions?size=20
-            curl -s -o /dev/null http://localhost/api/v1/tags
+            curl -s -o /dev/null 'http://localhost/api/v1/questions?size=20'
+            curl -s -o /dev/null http://localhost/api/v1/tags/popular
             curl -s -o /dev/null http://localhost/api/v1/questions/999999
             sleep 2
           done
