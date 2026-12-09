@@ -5,6 +5,39 @@
 
 现在克隆下来直接跑 `mvn test`，你会看到**大量失败的测试**——这不是环境坏了，这是你们这学期的需求说明书。
 
+## 0. 一键启动（评委验收用）
+
+干净环境（已装 Docker）按下面四步即可，不需要改配置、不需要 `.env`、不需要登录镜像仓库：
+
+```bash
+git clone https://github.com/hbuas-se-2026fall/cs2412-team06-campus-overflow.git
+cd cs2412-team06-campus-overflow
+git checkout v1.0-final
+docker compose up -d
+```
+
+首次执行会在本机构建后端与前端镜像（约 5–10 分钟，取决于网络与 CPU），随后自动起 MySQL、Redis、后端、前端、Prometheus、Grafana 六个容器。全部就绪大约需要 2 分钟。
+
+访问地址：
+
+| 用途 | 地址 | 账号 |
+| --- | --- | --- |
+| 系统首页（前端，经 Nginx） | http://localhost | 自行注册 |
+| 后端健康检查 | http://localhost/actuator/health | — |
+| Grafana 监控看板 | http://localhost:3000 | admin / admin |
+| Prometheus | http://localhost:9090 | — |
+
+常用命令：
+
+```bash
+docker compose ps                 # 六个容器都应为 healthy
+docker compose logs -f backend    # 看后端日志
+docker compose down               # 停止（保留数据）
+docker compose down -v            # 停止并清空数据
+```
+
+端口被占用时用环境变量改：`WEB_PORT=8081 docker compose up -d`。生产/测试服务器上的部署与回滚见 `docs/lab8/运维手册v1.0.md`。
+
 ## 1. 五分钟跑起来
 
 ```bash
