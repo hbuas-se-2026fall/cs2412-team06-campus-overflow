@@ -1,0 +1,12 @@
+# CampusOverflow 数据库定时备份 cron 配置
+#
+# 安装方式（在服务器上执行）：
+#   1. 确认 deploy/backup/backup.sh 可执行：chmod +x deploy/backup/backup.sh
+#   2. 编辑当前用户 crontab：crontab -e
+#      粘贴下面一行（脚本路径按服务器实际部署目录调整）；
+#      或直接安装本文件：crontab deploy/backup/crontab.txt
+#
+# 备份产物默认落在 /opt/backup，日志见 /opt/backup/backup.log。
+
+# 每日 03:00 执行数据库备份
+0 3 * * * /opt/campus-overflow/deploy/backup/backup.sh >> /opt/backup/backup-cron.log 2>&1

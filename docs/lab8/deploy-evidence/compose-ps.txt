@@ -1,0 +1,8 @@
+NAME            IMAGE                                                                    STATUS                        PORTS
+co-backend      ghcr.io/hbuas-se-2026fall/cs2412-team06-campus-overflow/backend:latest   Up About a minute (healthy)   0.0.0.0:8081->8080/tcp, [::]:8081->8080/tcp
+co-grafana      grafana/grafana:11.2.0                                                   Up 40 minutes (healthy)       0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp
+co-mysql        mysql:8.0.39                                                             Up 40 minutes (healthy)       0.0.0.0:3307->3306/tcp, [::]:3307->3306/tcp
+co-prometheus   prom/prometheus:v2.54.1                                                  Up 40 minutes (healthy)       0.0.0.0:9090->9090/tcp, [::]:9090->9090/tcp
+co-redis        redis:7-alpine                                                           Up 40 minutes (healthy)       0.0.0.0:6379->6379/tcp, [::]:6379->6379/tcp
+co-web          ghcr.io/hbuas-se-2026fall/cs2412-team06-campus-overflow/web:latest       Up 48 seconds (healthy)       0.0.0.0:80->80/tcp, [::]:80->80/tcp
+
