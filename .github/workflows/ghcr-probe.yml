@@ -1,0 +1,29 @@
+name: GHCR 命名探测
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: 登录 GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - name: 推三种命名
+        run: |
+          docker pull alpine:3.20
+          for name in \
+            "ghcr.io/hbuas-se-2026fall/cs2412-team06-campus-overflow/backend-probe" \
+            "ghcr.io/hbuas-se-2026fall/campus-overflow-probe" \
+            "ghcr.io/${GITHUB_REPOSITORY,,}-probe"; do
+            docker tag alpine:3.20 "$name:probe"
+            echo "=== push $name ==="
+            docker push "$name:probe" 2>&1 | tail -3 || echo "PUSH_FAILED $name"
+          done
+      - name: 列出包
+        if: always()
+        run: |
+          curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            "https://api.github.com/users/${{ github.repository_owner }}/packages?package_type=container" | head -c 800
