@@ -1,5 +1,6 @@
 name: GHCR 命名探测
 on:
+  push:
   workflow_dispatch:
 
 jobs:
