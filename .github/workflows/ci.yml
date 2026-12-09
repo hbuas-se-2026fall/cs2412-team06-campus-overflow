@@ -243,26 +243,23 @@ jobs:
           echo "tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
       - name: 登录 GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-      - name: 构建后端镜像
-        run: docker build -f deploy/backend.Dockerfile -t "${{ steps.meta.outputs.registry }}/backend:${{ steps.meta.outputs.tag }}" .
-      - name: 构建前端镜像
-        run: docker build -f deploy/frontend.Dockerfile -t "${{ steps.meta.outputs.registry }}/web:${{ steps.meta.outputs.tag }}" .
-      - name: 推送镜像
+      # 用 buildx 一步构建并推送，并关闭 provenance/attestation：
+      # GHCR 对带 attestation 的 image index 会返回 denied（#117 实测），关掉即可稳定推送。
+      - name: 构建并推送后端镜像
         run: |
-          docker push "${{ steps.meta.outputs.registry }}/backend:${{ steps.meta.outputs.tag }}"
-          docker push "${{ steps.meta.outputs.registry }}/web:${{ steps.meta.outputs.tag }}"
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            docker tag "${{ steps.meta.outputs.registry }}/backend:${{ steps.meta.outputs.tag }}" "${{ steps.meta.outputs.registry }}/backend:latest"
-            docker tag "${{ steps.meta.outputs.registry }}/web:${{ steps.meta.outputs.tag }}" "${{ steps.meta.outputs.registry }}/web:latest"
-            docker push "${{ steps.meta.outputs.registry }}/backend:latest"
-            docker push "${{ steps.meta.outputs.registry }}/web:latest"
-          fi
+          tags="-t ${{ steps.meta.outputs.registry }}/backend:${{ steps.meta.outputs.tag }}"
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then tags="$tags -t ${{ steps.meta.outputs.registry }}/backend:latest"; fi
+          docker buildx build --push --provenance=false --sbom=false $tags -f deploy/backend.Dockerfile .
+      - name: 构建并推送前端镜像
+        run: |
+          tags="-t ${{ steps.meta.outputs.registry }}/web:${{ steps.meta.outputs.tag }}"
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then tags="$tags -t ${{ steps.meta.outputs.registry }}/web:latest"; fi
+          docker buildx build --push --provenance=false --sbom=false $tags -f deploy/frontend.Dockerfile .
       - name: 记录镜像体积
         run: |
-          echo "| 镜像 | 体积 |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
-          docker images --format '| {{.Repository}}:{{.Tag}} | {{.Size}} |' | grep campus-overflow >> "$GITHUB_STEP_SUMMARY"
-
+          echo "| 镜像 | 标签 | 体积 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          docker image ls --format '| {{.Repository}} | {{.Tag}} | {{.Size}} |' | grep campus-overflow >> "$GITHUB_STEP_SUMMARY" || echo "（构建器未保留本地镜像，体积见 GHCR 包页面）" >> "$GITHUB_STEP_SUMMARY"
   # 部署：main 上镜像推送成功后，SSH 到测试服务器 pull + up，再打一次 Smoke Test。
   # 未配置 DEPLOY_HOST（团队还没拿到服务器）时整段跳过，不会红；配好 vars/secrets 即自动生效。
   deploy:
