@@ -49,7 +49,9 @@ services:
     container_name: co-backend
     restart: unless-stopped
     environment:
-      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES:-dev}
+      # dev：本地配置；demo：启动时导入演示账号/课程/问题（幂等，已存在则跳过）。
+      # 验收一键启动默认带上 demo；不需要演示数据时设 SPRING_PROFILES=dev 即可。
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES:-dev,demo}
       DB_HOST: mysql
       DB_USER: campus
       DB_PASSWORD: ${DB_PASSWORD:-campus_dev_pwd}
