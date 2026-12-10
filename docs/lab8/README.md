@@ -6,9 +6,9 @@
 
 | # | 课程要求 | 本仓库对应 | 状态 |
 | --- | --- | --- | --- |
-| 1 | 可访问的线上系统 URL | `https://<待定子域名>` | **待定**：需课程测试服务器子域名，团队尚未拿到 |
+| 1 | 可访问的线上系统 URL | `http://10.91.86.74:8080`（局域网主机形态） | **可用**：PO 本机 WSL2 + Docker 起整套六容器，组员同网段访问返回 200；课程测试服务器子域名尚未下发，拿到后按第五节切换 |
 | 2 | CI/CD 流水线成功记录截图 | `.github/workflows/ci.yml` 的 `images` / `deploy` / `compose-smoke` job | `images` 构建+推送已跑通；`deploy` 待 `DEPLOY_HOST` 等 vars 配好即生效 |
-| 3 | Grafana Dashboard 截图（含真实流量） | `docs/lab8/grafana-dashboard.png` | 由 CI 的 `compose-smoke` 起整套环境、打真实请求后自动抓取 |
+| 3 | Grafana Dashboard 截图（含真实流量） | `docs/lab8/grafana-dashboard.png` + `prometheus-checks.json` + `compose-ps.txt` | 已入库：main run #127 的 `compose-smoke` 起整套环境、打 40 轮真实请求后由 Playwright 抓取 |
 | 4 | 《运维手册 v1.0》 | `docs/lab8/运维手册v1.0.md` | 完成 |
 | 5 | docker-compose.yml / Dockerfile / CI 配置入库 | `deploy/`、`.github/workflows/ci.yml` | 完成 |
 
@@ -32,6 +32,8 @@
 `deploy` 在未配置 `DEPLOY_HOST` 变量时自动跳过，不会把流水线弄红；配好 `DEPLOY_HOST` / `DEPLOY_URL` 变量与 `DEPLOY_USER` / `DEPLOY_KEY` / `GHCR_TOKEN` 密钥后自动生效。
 
 ## 五、上线待办（需要课程侧信息）
+
+> 当前以「局域网主机」形态交付并已验证可用；以下为拿到课程测试服务器后的切换清单。
 
 1. 课程测试服务器子域名 + SSH 账号密钥 → 配到仓库 Variables/Secrets；
 2. 服务器上 `/opt/campus-overflow` 克隆仓库、生成 `deploy/.env`（`openssl rand -base64 32` 生成 `CO_FIELD_KEY`）；
