@@ -24,6 +24,7 @@
 - `deploy/prometheus.yml`：15s 采集 `backend:8080/actuator/prometheus`，同时采集 Prometheus 自身。
 - `deploy/prometheus-rules.yml` 6 条告警：P95 > 500ms（5 分钟）、5xx 占比 > 1%（5 分钟）、后端不可达、发件箱积压 > 100、发件箱死信 > 0、声誉对账不一致。
 - `deploy/grafana/` 自动装配：数据源 `Prometheus`（uid `prometheus`）+ 看板 `CampusOverflow 运行监控`（uid `campus-overflow-slo`），10 个面板覆盖 6 个核心指标：服务 up、5xx 错误率、HTTP QPS 与状态码分布、P50/P95/P99 延迟、JVM 堆、发件箱积压与死信、对账不一致。
+- **5xx 告警实测证据**：`lab8-5xx-firing.png`（`Http5xxRateHigh` FIRING，critical，Active Since 2026-12-10T01:27:37Z，5xx 占比 0.8671）与 `lab8-5xx-resolved.png`（注入撤销后全部 Inactive、Firing 0）；演练口径、步骤与指标对照见 `metrics-mapping.md`（PR #74）。
 
 ## 四、CI/CD 流水线
 
