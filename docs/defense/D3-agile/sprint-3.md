@@ -40,7 +40,7 @@
 
 ## 3. 燃尽图
 
-见 `burndown/sprint-3.md`（任务卡剩余量计数；Insights 截图待补）。
+见 `burndown/README.md`「Sprint 3」小节（任务卡剩余量计数；Insights 截图待补）。
 
 ## 4. Sprint 评审会与回顾会
 
