@@ -46,6 +46,16 @@ groups:
           summary: "事务性发件箱积压超过 100"
           description: "当前积压 {{ $value }} 条。检查 OutboxRelay 是否在跑、下游消费者是否卡住。"
 
+      # 发件箱死信（任何死信都要求人工介入）
+      - alert: OutboxDeadLetters
+        expr: co_outbox_dead_letters > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "发件箱出现死信"
+          description: "死信 {{ $value }} 条，事件已超过最大重试次数。检查下游消费者、事件反序列化与 OutboxRelay 日志。"
+
       # 声誉对账不一致（FF-8 适应度函数，任何非零都要求人工介入）
       - alert: ReputationReconcileMismatch
         expr: co_reputation_mismatches > 0
