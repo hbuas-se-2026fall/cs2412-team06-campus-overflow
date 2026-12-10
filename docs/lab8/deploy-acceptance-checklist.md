@@ -61,6 +61,7 @@
 | D-20 | 告警规则全部加载 | `curl /api/v1/rules` 统计规则数 | 6 条规则全部加载（≥3 的下限断言已在 CI 生效） | ✅ | `deploy/prometheus-rules.yml`；`metrics-mapping-reference.md` 第三节 |
 | D-21 | Grafana 看板自动装配 | 数据源 Prometheus + 看板 `campus-overflow-slo` 10 面板 provisioning | 起容器即出看板，无需手工导入 | ✅ | `deploy/grafana/provisioning/`、`campus-overflow.json` |
 | D-22 | 指标 ↔ 面板 ↔ 告警可追溯 | 自定义指标 5 个、10 面板、6 告警有对照表 | 指标名/expr/注册位置一致 | ✅ | `docs/lab8/metrics-mapping-reference.md` |
+| D-23 | 5xx 告警 firing / resolved 实测 | observability 栈注入可控 500，持续满 `for: 5m` 使 5xx 占比越过 1%；撤销临时端点后回落 | `Http5xxRateHigh` 进 FIRING，撤销后转 Inactive | ✅ | `lab8-5xx-firing.png`、`lab8-5xx-resolved.png`、`metrics-mapping.md`（PR #74） |
 
 ### 6. 告警规则核对（6 条）
 
