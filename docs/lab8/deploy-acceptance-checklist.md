@@ -20,7 +20,7 @@
 | 编号 | 验收项 | 检查点 / 命令 | 预期结果 | 状态 | 证据 |
 | --- | --- | --- | --- | --- | --- |
 | D-01 | 评委四步一键启动 | 干净环境 `git clone` → `cd` → `docker compose up -d`（根 `compose.yaml`，本地构建，免 `.env`、免登录镜像仓库） | 六件套依次拉起，无缺文件、无强制注入缺失变量 | ✅ | README「0. 一键启动」；CI `compose-smoke` 按四步执行 `docker compose up -d --build` |
-| D-02 | 六个容器全部 healthy | `docker compose ps` | `co-mysql` / `co-redis` / `co-backend` / `co-web` / `co-prometheus` / `co-grafana` 均 `healthy` | ✅ | `deploy-evidence/compose-ps.txt` |
+| D-02 | 六个容器全部 healthy | `docker compose ps` | `co-mysql` / `co-redis` / `co-backend` / `co-web` / `co-prometheus` / `co-grafana` 均 `healthy` | ✅ | `deploy-evidence/compose-ps.txt`；2026-12-10 本机复测六容器全 `healthy`（web 健康检查的 IPv6 缺陷已由 #77 修复） |
 | D-03 | 启动顺序受健康检查约束 | `depends_on` 均为 `condition: service_healthy`：backend 等 mysql/redis，web 等 backend，grafana 等 prometheus | 依赖未就绪不启动下游，无竞态 | ✅ | `deploy/docker-compose.yml`、根 `compose.yaml` |
 | D-04 | 监控组件 profile 隔离 | 服务器编排 `deploy/docker-compose.yml` 中 prometheus/grafana 挂 `observability` profile；不带 profile 只起应用四件套 | 应用与监控可分启停 | ✅ | `deploy/docker-compose.yml` |
 
