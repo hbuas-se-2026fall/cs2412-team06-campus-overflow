@@ -1,9 +1,10 @@
-# CampusOverflow · 学生初始框架（Java / Spring Boot 3）
+# CampusOverflow · 校园问答社区（Java / Spring Boot 3）
 
-这是《软件工程》贯穿项目的**起始代码**。整体骨架、构建脚本、部署与 CI 已经就位，
-**四个限界上下文中的 Identity（身份与认证）是完整的参考实现**，其余三个上下文的核心业务留给你们按 Sprint 实现。
+《软件工程》课程团队项目（team06）：一个限界上下文拆分清晰的校园问答社区，覆盖身份与认证、
+问答、声誉与徽章、发现与检索四个上下文。后端 JDK 21 + Spring Boot 3 + Maven，MySQL 8 + Redis 7，
+前端 React 18 + Vite + TypeScript；CI 含 Checkstyle、单元/集成测试、ArchUnit 架构约束与 JaCoCo 覆盖率门禁。
 
-现在克隆下来直接跑 `mvn test`，你会看到**大量失败的测试**——这不是环境坏了，这是你们这学期的需求说明书。
+下方第 0 节为答辩验收的一键启动方式；第 1 节起保留本地开发、测试与架构说明，供查阅。
 
 ## 0. 一键启动（评委验收用）
 
@@ -22,10 +23,23 @@ docker compose up -d
 
 | 用途 | 地址 | 账号 |
 | --- | --- | --- |
-| 系统首页（前端，经 Nginx） | http://localhost | 自行注册 |
+| 系统首页（前端，经 Nginx） | http://localhost | 见下方演示账号 |
 | 后端健康检查 | http://localhost/actuator/health | — |
 | Grafana 监控看板 | http://localhost:3000 | admin / admin |
 | Prometheus | http://localhost:9090 | — |
+
+一键启动会自动导入演示数据（一门课 CS2001 数据结构、3 个问题，覆盖提问→回答→投票→采纳→评论→悬赏→搜索全链路）。演示账号密码统一为 `Campus2026`：
+
+| 登录名 | 昵称 | 角色 |
+| --- | --- | --- |
+| `admin01` | 系统管理员 | 管理员 ADMIN |
+| `T2001` | 王老师 | 教师 TEACHER |
+| `TA3001` | 李助教 | 助教 TA |
+| `2023001` | 小明 | 学生 |
+| `2023002` | 小红 | 学生 |
+| `2023003` | 小刚 | 学生 |
+
+> 演示数据由 `demo` profile 下的 `DemoDataSeeder` 写入，幂等：重复启动若数据已存在会跳过，不会重复插入。清空数据重来用 `docker compose down -v`。
 
 常用命令：
 
@@ -47,8 +61,8 @@ docker compose -f deploy/docker-compose.yml up -d mysql redis
 # 2) 编译并跑测试（第一次会红，这是预期的）
 cd backend && mvn clean test
 
-# 3) 启动后端（dev profile，不要加 demo，因为演示数据依赖尚未实现的业务代码）
-mvn spring-boot:run -pl co-bootstrap -Dspring-boot.run.profiles=dev
+# 3) 启动后端（本地 dev；要导入演示账号/数据就把 profile 写成 dev,demo）
+mvn spring-boot:run -pl co-bootstrap -Dspring-boot.run.profiles=dev,demo
 
 # 4) 启动前端
 cd ../frontend && npm install && npm run dev      # http://localhost:5173
