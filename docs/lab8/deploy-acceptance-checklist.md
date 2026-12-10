@@ -11,7 +11,7 @@
 | 本机 / CI 演练 | Docker Compose 起整套六件套，跑健康检查、反代、SPA fallback、采集与告警规则校验、备份恢复演练 | `deploy-evidence/compose-ps.txt`、`health-checks.txt`、`备份恢复日志.md`；CI `compose-smoke` job |
 | 测试服务器（待下发） | 课程测试服务器子域名 + SSH 凭据到位后，部署正式镜像、安装 cron、补真实流量看板与线上 URL | 待补：线上 `compose ps`、健康检查、Grafana 真实流量截图、最近一次线上备份日志 |
 
-状态标记：✅ 本机/CI 已核通过 ｜ ⚠️ 配置就位、待线上验证 ｜ ❌ 未通过（无）
+状态标记：✅ 本机/CI 已核通过 ｜ ⚠️ 配置就位、待线上验证 ｜ 🚧 环境阻塞（依赖他人/外部环境访问，非漏做）｜ ❌ 未通过（无）
 
 ## 二、验收清单
 
@@ -67,12 +67,14 @@
 | 告警名 | 指标 | 表达式要点 | for | 级别 | 核对 |
 | --- | --- | --- | --- | --- | --- |
 | `HttpP95LatencyHigh` | `http_server_requests_seconds_bucket` | P95 > 0.5s | 5m | warning | ✅ 阈值与 SLO 一致 |
-| `Http5xxRateHigh` | `http_server_requests_seconds_count` | 5xx 占比 > 1% | 5m | critical | ✅ |
+| `Http5xxRateHigh` | `http_server_requests_seconds_count` | 5xx 占比 > 1% | 5m | critical | ✅ 规则/阈值已核对（实战演练见 D-35） |
 | `BackendDown` | `up` | `up == 0` | 1m | critical | ✅ |
 | `OutboxBacklogHigh` | `co_outbox_backlog` | 积压 > 100 | 5m | warning | ✅ |
 | `ReputationReconcileMismatch` | `co_reputation_mismatches` | 不一致数 > 0 | 1m | critical | ✅ |
 
-> 遗留观察：`co_outbox_dead_letters` / `co_outbox_published_total` / `co_outbox_failed_total` 已注册暴露，但当前看板与告警尚未接入（见对照表第五节备注），记入后续迭代。
+> 遗留观察：`co_outbox_dead_letters` / `co_outbox_published_total` / `co_outbox_failed_total` 已注册暴露，但当前看板与告警尚未接入（见对照表第五节备注），记入后续迭代；该面板/告警缺口归属待向 PO 确认。
+
+> **5xx 告警实战演练（D-35）状态**：`Http5xxRateHigh` 的规则配置与阈值已核对通过，但 firing / resolved 实战演练尚未完成，标 🚧 环境阻塞——本机无 Docker、起不了监控栈，也连不到何（bozhi0709）起齐 Prometheus(9090) / Grafana(3000) 的部署环境。待何提供可访问的后端 / Prometheus / Grafana 地址与账号后，构造一次可控 500，截取 firing 与 resolved 两张图回填 D-35；若环境在何本机，可由何配合跑一次故障注入，QA 记录结果。
 
 ### 7. 数据库备份与恢复
 
@@ -95,6 +97,7 @@
 | D-32 | 镜像构建推送 GHCR | `images` job 构建 backend/web 镜像，main 打 `latest` + sha；buildx 关 provenance/sbom | 镜像可拉取，回滚按 sha | ⚠️ | `images` job（push 触发；PR 阶段 skipped 属设计） |
 | D-33 | 部署 job 就绪待配 | `deploy` job：SSH `reset --hard` + compose pull/up + Smoke Test；未配 `DEPLOY_HOST` 自动跳过 | 配齐 vars/secrets 即自动生效，不配不红 | ⚠️ | `deploy` job；待 `DEPLOY_HOST/DEPLOY_USER/DEPLOY_KEY/GHCR_TOKEN` |
 | D-34 | 无服务器部署演练 | `compose-smoke` 起整套、打真实流量、校验采集与规则、抓 Grafana 截图归档 | 无服务器也能证明编排与监控可用 | ✅ | `compose-smoke` job；artifact `lab8-monitoring` |
+| D-35 | 5xx 告警实战演练 | 在 observability 环境构造可控 500，触发 `Http5xxRateHigh` 进入 firing；流量恢复后回到 resolved | 截到 firing、resolved 两张图，告警状态流转与预期一致 | 🚧 | 环境阻塞：待何提供 Prometheus(9090) / Grafana(3000) 访问地址与账号；本机起不了监控栈、连不到部署环境 |
 
 ## 三、待线上补充项（阻塞于课程测试环境）
 
@@ -102,7 +105,8 @@
 2. 线上 `compose ps` 与健康检查截图；
 3. 安装 `deploy/backup/` cron，补最近一次线上备份日志；
 4. 真实流量下的 Grafana 看板截图、线上系统 URL；
-5. 配齐 `deploy` job 的 vars/secrets 后，复核 Smoke Test 通过记录。
+5. 配齐 `deploy` job 的 vars/secrets 后，复核 Smoke Test 通过记录；
+6. 5xx 告警 `Http5xxRateHigh` 的 firing / resolved 实战演练截图（D-35）：待何提供 observability 环境访问地址后补跑，属环境阻塞、非漏做。
 
 ## 四、验收命令速查（服务器 / 本机通用）
 
