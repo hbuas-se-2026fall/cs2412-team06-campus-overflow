@@ -16,13 +16,14 @@
 
 ## 二、Grafana 看板面板 ↔ 指标 ↔ 查询表达式
 
-看板：`CampusOverflow 运行监控`（uid `campus-overflow-slo`），共 9 个面板。
+看板：`CampusOverflow 运行监控`（uid `campus-overflow-slo`），共 10 个面板（「发件箱死信」为 2026-12-10 #61 新增）。
 
 | 看板 panel 名 | 查询指标 | Prometheus expr |
 | --- | --- | --- |
 | 服务状态（up） | `up` | `up{job="campus-overflow"}` |
 | 5xx 错误率（5m） | `http_server_requests_seconds_count` | `sum(rate(http_server_requests_seconds_count{job="campus-overflow",status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job="campus-overflow"}[5m])), 0.001)` |
 | 发件箱积压 | `co_outbox_backlog` | `sum(co_outbox_backlog)` |
+| 发件箱死信 | `co_outbox_dead_letters` | `sum(co_outbox_dead_letters)` |
 | 声誉对账不一致账户（FF-8） | `co_reputation_mismatches` | `sum(co_reputation_mismatches)` |
 | JVM 堆使用 | `jvm_memory_used_bytes` / `jvm_memory_max_bytes` | `sum(jvm_memory_used_bytes{job="campus-overflow",area="heap"}) / clamp_min(sum(jvm_memory_max_bytes{job="campus-overflow",area="heap"}), 1)` |
 | 请求速率（按 URI，1m） | `http_server_requests_seconds_count` | `sum by (uri) (rate(http_server_requests_seconds_count{job="campus-overflow"}[1m]))` |
@@ -32,7 +33,7 @@
 
 ## 三、告警规则 ↔ 指标 ↔ 表达式
 
-规则文件：`deploy/prometheus-rules.yml`，共 5 条。
+规则文件：`deploy/prometheus-rules.yml`，共 6 条。
 
 | 告警名 | 触发指标 | expr | for | 级别 |
 | --- | --- | --- | --- | --- |
@@ -40,6 +41,7 @@
 | `Http5xxRateHigh` | `http_server_requests_seconds_count` | `sum(rate(http_server_requests_seconds_count{job="campus-overflow",status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job="campus-overflow"}[5m])), 0.001) > 0.01` | 5m | critical |
 | `BackendDown` | `up` | `up{job="campus-overflow"} == 0` | 1m | critical |
 | `OutboxBacklogHigh` | `co_outbox_backlog` | `co_outbox_backlog > 100` | 5m | warning |
+| `OutboxDeadLetters` | `co_outbox_dead_letters` | `co_outbox_dead_letters > 0` | 1m | critical |
 | `ReputationReconcileMismatch` | `co_reputation_mismatches` | `co_reputation_mismatches > 0` | 1m | critical |
 
 ## 四、标准 Micrometer / Actuator 指标（自动暴露，无需自行注册）
@@ -52,5 +54,6 @@
 
 ## 五、备注
 
-- `co_outbox_dead_letters`、`co_outbox_published_total`、`co_outbox_failed_total` 已在后端注册并暴露到 `/actuator/prometheus`，但当前看板与告警尚未接入。
-- 告警阈值：P95 > 500ms、5xx 占比 > 1%、发件箱积压 > 100、声誉对账不一致数 > 0。
+- `co_outbox_dead_letters` 已于 2026-12-10（#61）接入看板面板「发件箱死信」与告警 `OutboxDeadLetters`（> 0 持 1m，critical）。
+- `co_outbox_published_total`、`co_outbox_failed_total` 仍只在 `/actuator/prometheus` 暴露，未接面板与告警，记入后续迭代。
+- 告警阈值：P95 > 500ms、5xx 占比 > 1%、发件箱积压 > 100、发件箱死信 > 0、声誉对账不一致数 > 0。
