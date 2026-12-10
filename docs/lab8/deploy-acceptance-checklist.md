@@ -58,11 +58,11 @@
 | 编号 | 验收项 | 检查点 | 预期结果 | 状态 | 证据 |
 | --- | --- | --- | --- | --- | --- |
 | D-19 | Prometheus 采到后端 | 查询 `up{job="campus-overflow"}` | backend target = UP，self = UP | ✅ | `health-checks.txt`：target UP；CI 断言 `up == 1` |
-| D-20 | 告警规则全部加载 | `curl /api/v1/rules` 统计规则数 | 5 条规则全部加载（≥3 的下限断言已在 CI 生效） | ✅ | `deploy/prometheus-rules.yml`；`metrics-mapping-reference.md` 第三节 |
-| D-21 | Grafana 看板自动装配 | 数据源 Prometheus + 看板 `campus-overflow-slo` 9 面板 provisioning | 起容器即出看板，无需手工导入 | ✅ | `deploy/grafana/provisioning/`、`campus-overflow.json` |
-| D-22 | 指标 ↔ 面板 ↔ 告警可追溯 | 自定义指标 5 个、9 面板、5 告警有对照表 | 指标名/expr/注册位置一致 | ✅ | `docs/lab8/metrics-mapping-reference.md` |
+| D-20 | 告警规则全部加载 | `curl /api/v1/rules` 统计规则数 | 6 条规则全部加载（≥3 的下限断言已在 CI 生效） | ✅ | `deploy/prometheus-rules.yml`；`metrics-mapping-reference.md` 第三节 |
+| D-21 | Grafana 看板自动装配 | 数据源 Prometheus + 看板 `campus-overflow-slo` 10 面板 provisioning | 起容器即出看板，无需手工导入 | ✅ | `deploy/grafana/provisioning/`、`campus-overflow.json` |
+| D-22 | 指标 ↔ 面板 ↔ 告警可追溯 | 自定义指标 5 个、10 面板、6 告警有对照表 | 指标名/expr/注册位置一致 | ✅ | `docs/lab8/metrics-mapping-reference.md` |
 
-### 6. 告警规则核对（5 条）
+### 6. 告警规则核对（6 条）
 
 | 告警名 | 指标 | 表达式要点 | for | 级别 | 核对 |
 | --- | --- | --- | --- | --- | --- |
@@ -70,9 +70,10 @@
 | `Http5xxRateHigh` | `http_server_requests_seconds_count` | 5xx 占比 > 1% | 5m | critical | ✅ |
 | `BackendDown` | `up` | `up == 0` | 1m | critical | ✅ |
 | `OutboxBacklogHigh` | `co_outbox_backlog` | 积压 > 100 | 5m | warning | ✅ |
+| `OutboxDeadLetters` | `co_outbox_dead_letters` | 死信 > 0 | 1m | critical | ✅ |
 | `ReputationReconcileMismatch` | `co_reputation_mismatches` | 不一致数 > 0 | 1m | critical | ✅ |
 
-> 遗留观察：`co_outbox_dead_letters` / `co_outbox_published_total` / `co_outbox_failed_total` 已注册暴露，但当前看板与告警尚未接入（见对照表第五节备注），记入后续迭代。
+> 遗留观察：`co_outbox_dead_letters` 已于 2026-12-10（#61）接入看板面板「发件箱死信」与告警 `OutboxDeadLetters`；`co_outbox_published_total` / `co_outbox_failed_total` 仍只在 `/actuator/prometheus` 暴露，未接面板与告警，记入后续迭代。
 
 ### 7. 数据库备份与恢复
 

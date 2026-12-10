@@ -7,8 +7,8 @@
 | # | 课程要求 | 本仓库对应 | 状态 |
 | --- | --- | --- | --- |
 | 1 | 可访问的线上系统 URL | `http://10.91.86.74:8080`（局域网主机形态） | **可用**：PO 本机 WSL2 + Docker 起整套六容器，组员同网段访问返回 200；课程测试服务器子域名尚未下发，拿到后按第五节切换 |
-| 2 | CI/CD 流水线成功记录截图 | `.github/workflows/ci.yml` 的 `images` / `deploy` / `compose-smoke` job | `images` 构建+推送已跑通；`deploy` 待 `DEPLOY_HOST` 等 vars 配好即生效 |
-| 3 | Grafana Dashboard 截图（含真实流量） | `docs/lab8/grafana-dashboard.png` + `prometheus-checks.json` + `compose-ps.txt` | 已入库：main run #127 的 `compose-smoke` 起整套环境、打 40 轮真实请求后由 Playwright 抓取 |
+| 2 | CI/CD 流水线成功记录截图 | `docs/lab8/ci-run-149.png`、`ci-run-149-graph.png`、`ci-run-149.md` | 已入库：main `0349946` 的 run #149 六任务记录（五个 success + `部署到测试环境` skipped），逐个 job 的结论与耗时见 `ci-run-149.md`；`deploy` 待 `DEPLOY_HOST` 等 vars 配好即生效 |
+| 3 | Grafana Dashboard 截图（含真实流量） | `docs/lab8/grafana-dashboard.png` + `prometheus-checks.json` + `compose-ps.txt` | 已入库：PR #61 合并后 main run #132 的 `compose-smoke` 起整套环境、打 40 轮真实请求后由 Playwright 抓取；`prometheus-checks.json` 记 `up=1`、`p95=0.0152s`、`requests_total=148` |
 | 4 | 《运维手册 v1.0》 | `docs/lab8/运维手册v1.0.md` | 完成 |
 | 5 | docker-compose.yml / Dockerfile / CI 配置入库 | `deploy/`、`.github/workflows/ci.yml` | 完成 |
 
