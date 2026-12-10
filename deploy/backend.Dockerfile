@@ -14,7 +14,7 @@ RUN mvn -B -DskipTests clean package
 # 在 alpine 版 JDK 里生成，保证产出的 JRE 与阶段 3 的 musl 运行时一致。
 FROM eclipse-temurin:21-jdk-alpine AS jre
 RUN jlink \
-      --add-modules java.base,java.logging,java.naming,java.net.http,java.sql,java.xml,java.instrument,java.management,java.desktop,java.transaction.xa,jdk.unsupported,jdk.crypto.ec,jdk.zipfs,jdk.management \
+      --add-modules java.base,java.logging,java.naming,java.net.http,java.sql,java.xml,java.instrument,java.management,java.desktop,java.transaction.xa,jdk.unsupported,jdk.crypto.ec,jdk.zipfs,jdk.management,java.security.jgss,java.security.sasl,jdk.charsets \
       --strip-debug --no-header-files --no-man-pages --compress=zip-6 \
       --output /opt/jre
 
@@ -23,7 +23,7 @@ RUN apk add --no-cache wget \
  && addgroup -S app && adduser -S -G app app
 WORKDIR /app
 COPY --from=jre /opt/jre /opt/jre
-COPY --from=build /src/co-bootstrap/target/co-bootstrap-*.jar app.jar
+COPY --from=build /src/co-bootstrap/target/campus-overflow.jar app.jar
 ENV JAVA_HOME=/opt/jre \
     PATH=/opt/jre/bin:$PATH \
     JAVA_OPTS="-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError -Duser.timezone=UTC"

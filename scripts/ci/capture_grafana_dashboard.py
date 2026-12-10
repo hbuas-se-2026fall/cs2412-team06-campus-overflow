@@ -48,6 +48,33 @@ def fetch_prometheus():
     return checks
 
 
+def login_cookies():
+    """走 Grafana 登录接口拿会话 Cookie，再注入浏览器。
+
+    直接操作登录页表单会受前端水合与重定向影响（run #124 卡在 /login），
+    接口方式是稳定契约：POST /login 返回 grafana_session Cookie。
+    """
+    req = urllib.request.Request(
+        BASE + "/login",
+        data=json.dumps({"user": USER, "password": PWD}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    resp = urllib.request.urlopen(req, timeout=15)
+    raw = resp.headers.get_all("Set-Cookie") or []
+    cookies = []
+    for item in raw:
+        pair = item.split(";", 1)[0]
+        if "=" not in pair:
+            continue
+        name, value = pair.split("=", 1)
+        cookies.append({"name": name.strip(), "value": value.strip(),
+                        "domain": "localhost", "path": "/"})
+    if not any(c["name"] == "grafana_session" for c in cookies):
+        raise RuntimeError("登录接口未返回 grafana_session，凭据可能不对")
+    log(f"登录成功，拿到 {len(cookies)} 个 Cookie")
+    return cookies
+
+
 def wait_grafana(timeout=180):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -74,22 +101,14 @@ def main():
 
     from playwright.sync_api import sync_playwright
 
+    cookies = login_cookies()
+
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--no-sandbox"])
-        page = browser.new_context(viewport={"width": 1680, "height": 1050},
-                                   device_scale_factor=1).new_page()
-
-        # Grafana 11 登录页：用户名/密码表单，提交后回到首页
-        page.goto(BASE + "/login", wait_until="domcontentloaded")
-        page.fill('input[name="user"]', USER)
-        page.fill('input[name="password"]', PWD)
-        page.click('button[type="submit"]')
-        page.wait_for_timeout(2000)
-        if "/login" in page.url:
-            log(f"登录未成功，停留: {page.url}")
-            page.screenshot(path=OUT_PNG)
-            browser.close()
-            return 1
+        ctx = browser.new_context(viewport={"width": 1680, "height": 1050},
+                                  device_scale_factor=1)
+        ctx.add_cookies(cookies)
+        page = ctx.new_page()
 
         page.goto(BASE + DASHBOARD, wait_until="domcontentloaded")
         # 等面板加载出数（Prometheus 15s 一次采集，给足时间）
