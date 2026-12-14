@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReputationEventHandlers.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Reputation 声誉与激励 :: application（用例编排）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.reputation.application</a> &gt; <span class="el_source">ReputationEventHandlers.java</span></div><h1>ReputationEventHandlers.java</h1><pre class="source lang-java linenums">package com.campusoverflow.reputation.application;
+
+import com.campusoverflow.identity.api.event.UserRegisteredEvent;
+import com.campusoverflow.qa.api.event.AnswerAcceptedEvent;
+import com.campusoverflow.qa.api.event.AnswerEndorsedEvent;
+import com.campusoverflow.qa.api.event.AnswerSubmittedEvent;
+import com.campusoverflow.qa.api.event.VoteCastEvent;
+import com.campusoverflow.reputation.domain.BadgeType;
+import com.campusoverflow.reputation.domain.LedgerRepository;
+import com.campusoverflow.reputation.domain.ReputationAccount;
+import com.campusoverflow.reputation.domain.ReputationAccountRepository;
+import com.campusoverflow.reputation.domain.ReputationReason;
+import com.campusoverflow.reputation.domain.ReputationRulebook;
+import java.time.Clock;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 订阅上游上下文的集成事件（由 OutboxRelay 在事务提交后投递，至少一次语义）。
+ * 每个处理器运行在自己的事务中，并通过账本唯一键 / 徽章存在性检查实现幂等。
+ */
+@Component
+public class ReputationEventHandlers {
+
+    private final ReputationAccountRepository accounts;
+    private final LedgerRepository ledger;
+    private final ReputationLedgerService ledgerService;
+    private final BadgeService badges;
+    private final BountyService bounties;
+    private final Clock clock;
+
+    public ReputationEventHandlers(ReputationAccountRepository accounts, LedgerRepository ledger,
+                                   ReputationLedgerService ledgerService, BadgeService badges,
+<span class="fc" id="L35">                                   BountyService bounties, Clock clock) {</span>
+<span class="fc" id="L36">        this.accounts = accounts;</span>
+<span class="fc" id="L37">        this.ledger = ledger;</span>
+<span class="fc" id="L38">        this.ledgerService = ledgerService;</span>
+<span class="fc" id="L39">        this.badges = badges;</span>
+<span class="fc" id="L40">        this.bounties = bounties;</span>
+<span class="fc" id="L41">        this.clock = clock;</span>
+<span class="fc" id="L42">    }</span>
+
+    @EventListener
+    @Transactional
+    public void on(UserRegisteredEvent e) {
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        if (accounts.findByUserId(e.userId()).isPresent()) {</span>
+<span class="fc" id="L48">            return; // 幂等：OutboxRelay 至少一次投递，重复注册事件直接忽略</span>
+        }
+<span class="fc" id="L50">        int initialPoints = ReputationRulebook.initialPoints(e.role());</span>
+<span class="fc" id="L51">        ReputationAccount account = ReputationAccount.open(e.userId(), initialPoints);</span>
+<span class="fc" id="L52">        accounts.save(account);</span>
+<span class="fc" id="L53">    }</span>
+
+    /** 场景 R-2 的异步后半段：采纳 → 回答者 +15 → 徽章 → 悬赏结算。自问自答 delta=0 时不授徽、不结算悬赏。 */
+    @EventListener
+    @Transactional
+    public void on(AnswerAcceptedEvent e) {
+<span class="fc" id="L59">        int delta = ReputationRulebook.acceptedDelta(e.questionAuthorId(), e.answerAuthorId());</span>
+<span class="fc" id="L60">        ledgerService.record(e.answerAuthorId(), e.eventId(), ReputationReason.ANSWER_ACCEPTED, delta,</span>
+<span class="fc" id="L61">                &quot;answer&quot;, e.answerId());</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        if (delta &gt; 0) {</span>
+<span class="fc" id="L63">            badges.grant(e.answerAuthorId(), BadgeType.FIRST_ACCEPTED);</span>
+<span class="fc" id="L64">            bounties.settleOnAccept(e.questionId(), e.answerId(), e.answerAuthorId(), e.eventId());</span>
+        }
+<span class="fc" id="L66">    }</span>
+
+    @EventListener
+    @Transactional
+    public void on(VoteCastEvent e) {
+<span class="fc" id="L71">        int delta = ReputationRulebook.voteDelta(e.oldValue(), e.newValue());</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        ReputationReason reason = &quot;QUESTION&quot;.equals(e.targetType())</span>
+<span class="fc" id="L73">                ? ReputationReason.QUESTION_VOTE : ReputationReason.ANSWER_VOTE;</span>
+<span class="fc" id="L74">        ledgerService.record(e.targetAuthorId(), e.eventId(), reason, delta,</span>
+<span class="fc" id="L75">                e.targetType().toLowerCase(), e.targetId());</span>
+<span class="fc" id="L76">    }</span>
+
+    @EventListener
+    @Transactional
+    public void on(AnswerSubmittedEvent e) {
+<span class="fc" id="L81">        badges.grant(e.answerAuthorId(), BadgeType.FIRST_ANSWER);</span>
+<span class="fc" id="L82">    }</span>
+
+    @EventListener
+    @Transactional
+    public void on(AnswerEndorsedEvent e) {
+<span class="fc" id="L87">        badges.grant(e.answerAuthorId(), BadgeType.TEACHER_ENDORSED);</span>
+<span class="fc" id="L88">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
