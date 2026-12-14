@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Question.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Q&amp;A 问答核心 :: domain（纯 Java）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.qa.domain</a> &gt; <span class="el_source">Question.java</span></div><h1>Question.java</h1><pre class="source lang-java linenums">package com.campusoverflow.qa.domain;
+
+import com.campusoverflow.shared.domain.BusinessRuleException;
+import com.campusoverflow.shared.domain.ConflictException;
+import com.campusoverflow.shared.domain.ForbiddenException;
+import com.campusoverflow.shared.security.Actor;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * 问题聚合根——问答核心不变量的守护者。
+ * &lt;ul&gt;
+ *   &lt;li&gt;最多只有一个被采纳的答案，且采纳后不可更改；&lt;/li&gt;
+ *   &lt;li&gt;只有提问者或课程管理者（教师/助教/管理员）可以采纳；&lt;/li&gt;
+ *   &lt;li&gt;已删除的问题不能再被回答、编辑或采纳；&lt;/li&gt;
+ *   &lt;li&gt;提问者只能删除尚无回答的问题，课程管理者可删除任意问题。&lt;/li&gt;
+ * &lt;/ul&gt;
+ * score / answerCount / viewCount 为反规范化计数器，由仓储以原子 SQL 维护，不在此处修改。
+ */
+public class Question {
+
+    private Long id;
+    private final long authorId;
+    private final Long courseId;
+    private Title title;
+    private MarkdownBody body;
+    private Tags tags;
+    private Long acceptedAnswerId;
+    private final int score;
+    private final int answerCount;
+    private final int viewCount;
+    private final Instant createdAt;
+    private Instant updatedAt;
+    private Instant deletedAt;
+    private final long version;
+
+    private Question(Long id, long authorId, Long courseId, Title title, MarkdownBody body, Tags tags,
+                     Long acceptedAnswerId, int score, int answerCount, int viewCount, Instant createdAt,
+<span class="fc" id="L39">                     Instant updatedAt, Instant deletedAt, long version) {</span>
+<span class="fc" id="L40">        this.id = id;</span>
+<span class="fc" id="L41">        this.authorId = authorId;</span>
+<span class="fc" id="L42">        this.courseId = courseId;</span>
+<span class="fc" id="L43">        this.title = Objects.requireNonNull(title);</span>
+<span class="fc" id="L44">        this.body = Objects.requireNonNull(body);</span>
+<span class="fc" id="L45">        this.tags = Objects.requireNonNull(tags);</span>
+<span class="fc" id="L46">        this.acceptedAnswerId = acceptedAnswerId;</span>
+<span class="fc" id="L47">        this.score = score;</span>
+<span class="fc" id="L48">        this.answerCount = answerCount;</span>
+<span class="fc" id="L49">        this.viewCount = viewCount;</span>
+<span class="fc" id="L50">        this.createdAt = createdAt;</span>
+<span class="fc" id="L51">        this.updatedAt = updatedAt;</span>
+<span class="fc" id="L52">        this.deletedAt = deletedAt;</span>
+<span class="fc" id="L53">        this.version = version;</span>
+<span class="fc" id="L54">    }</span>
+
+    public static Question post(long authorId, Long courseId, Title title, MarkdownBody body, Tags tags, Instant now) {
+<span class="fc" id="L57">        Objects.requireNonNull(title);</span>
+<span class="fc" id="L58">        Objects.requireNonNull(body);</span>
+<span class="fc" id="L59">        Objects.requireNonNull(tags);</span>
+<span class="fc" id="L60">        return new Question(null, authorId, courseId, title, body, tags, null, 0, 0, 0, now, now, null, 0);</span>
+    }
+
+    public static Question reconstitute(Long id, long authorId, Long courseId, Title title, MarkdownBody body,
+                                        Tags tags, Long acceptedAnswerId, int score, int answerCount, int viewCount,
+                                        Instant createdAt, Instant updatedAt, Instant deletedAt, long version) {
+<span class="fc" id="L66">        return new Question(id, authorId, courseId, title, body, tags, acceptedAnswerId, score, answerCount,</span>
+                viewCount, createdAt, updatedAt, deletedAt, version);
+    }
+
+    public void edit(Actor actor, boolean actorManagesCourse, Title newTitle, MarkdownBody newBody, Tags newTags,
+                     Instant now) {
+<span class="fc" id="L72">        ensureNotDeleted();</span>
+<span class="pc bpc" id="L73" title="2 of 6 branches missed.">        boolean canEdit = actor.is(authorId) || (actor.isTeacherOrAdmin() &amp;&amp; actorManagesCourse);</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        if (!canEdit) {</span>
+<span class="fc" id="L75">            throw new ForbiddenException(&quot;QA-3002&quot;, &quot;只有提问者或课程教师/助教可以编辑问题&quot;);</span>
+        }
+<span class="fc" id="L77">        this.title = newTitle;</span>
+<span class="fc" id="L78">        this.body = newBody;</span>
+<span class="fc" id="L79">        this.tags = newTags;</span>
+<span class="fc" id="L80">        this.updatedAt = now;</span>
+<span class="fc" id="L81">    }</span>
+
+    /** 采纳最佳答案。 */
+    public void accept(Answer answer, Actor actor, boolean actorManagesCourse) {
+<span class="fc" id="L85">        ensureNotDeleted();</span>
+<span class="pc bpc" id="L86" title="1 of 6 branches missed.">        boolean canAccept = actor.is(authorId) || (actor.isTeacherOrAdmin() &amp;&amp; actorManagesCourse);</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (!canAccept) {</span>
+<span class="fc" id="L88">            throw new ForbiddenException(&quot;QA-3001&quot;, &quot;只有提问者或课程教师/助教可以采纳&quot;);</span>
+        }
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        if (acceptedAnswerId != null) {</span>
+<span class="fc" id="L91">            throw new ConflictException(&quot;QA-2002&quot;, &quot;问题已采纳，不能重复采纳&quot;);</span>
+        }
+<span class="pc bpc" id="L93" title="1 of 4 branches missed.">        if (answer == null || answer.questionId() != this.id) {</span>
+<span class="fc" id="L94">            throw new BusinessRuleException(&quot;QA-1000&quot;, &quot;回答不属于该问题&quot;);</span>
+        }
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        if (answer.isDeleted()) {</span>
+<span class="fc" id="L97">            throw new BusinessRuleException(&quot;QA-1000&quot;, &quot;已删除的回答不能采纳&quot;);</span>
+        }
+<span class="fc" id="L99">        this.acceptedAnswerId = answer.id();</span>
+<span class="fc" id="L100">    }</span>
+
+    public void softDelete(Actor actor, boolean actorManagesCourse, Instant now) {
+<span class="pc bpc" id="L103" title="2 of 6 branches missed.">        boolean canDelete = actor.is(authorId) || (actor.isTeacherOrAdmin() &amp;&amp; actorManagesCourse);</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">        if (!canDelete) {</span>
+<span class="nc" id="L105">            throw new ForbiddenException(&quot;QA-3003&quot;, &quot;只有提问者或课程教师/助教可以删除问题&quot;);</span>
+        }
+<span class="pc bpc" id="L107" title="1 of 6 branches missed.">        if (answerCount &gt; 0 &amp;&amp; !(actor.isTeacherOrAdmin() &amp;&amp; actorManagesCourse)) {</span>
+<span class="fc" id="L108">            throw new BusinessRuleException(&quot;QA-1010&quot;, &quot;已有回答的问题不能由提问者删除&quot;);</span>
+        }
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">        if (deletedAt != null) {</span>
+<span class="nc" id="L111">            throw new ConflictException(&quot;QA-2003&quot;, &quot;问题已删除&quot;);</span>
+        }
+<span class="fc" id="L113">        this.deletedAt = now;</span>
+<span class="fc" id="L114">    }</span>
+
+    public void ensureOpenForAnswers() {
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        if (deletedAt != null) {</span>
+<span class="fc" id="L118">            throw new BusinessRuleException(&quot;QA-1009&quot;, &quot;问题已删除，不能回答&quot;);</span>
+        }
+<span class="fc" id="L120">    }</span>
+
+    private void ensureNotDeleted() {
+<span class="pc bpc" id="L123" title="1 of 2 branches missed.">        if (deletedAt != null) {</span>
+<span class="nc" id="L124">            throw new BusinessRuleException(&quot;QA-1008&quot;, &quot;问题已删除&quot;);</span>
+        }
+<span class="fc" id="L126">    }</span>
+
+    public boolean isDeleted() {
+<span class="pc bpc" id="L129" title="1 of 2 branches missed.">        return deletedAt != null;</span>
+    }
+
+    public boolean isAccepted(long answerId) {
+<span class="pc bpc" id="L133" title="2 of 4 branches missed.">        return acceptedAnswerId != null &amp;&amp; acceptedAnswerId == answerId;</span>
+    }
+
+    public void assignId(long id) {
+<span class="pc bpc" id="L137" title="1 of 2 branches missed.">        if (this.id != null) {</span>
+<span class="nc" id="L138">            throw new IllegalStateException(&quot;ID 已分配&quot;);</span>
+        }
+<span class="fc" id="L140">        this.id = id;</span>
+<span class="fc" id="L141">    }</span>
+
+<span class="fc" id="L143">    public Long id() { return id; }</span>
+<span class="nc" id="L144">    public long authorId() { return authorId; }</span>
+<span class="nc" id="L145">    public Long courseId() { return courseId; }</span>
+<span class="fc" id="L146">    public Title title() { return title; }</span>
+<span class="fc" id="L147">    public MarkdownBody body() { return body; }</span>
+<span class="fc" id="L148">    public Tags tags() { return tags; }</span>
+<span class="fc" id="L149">    public Long acceptedAnswerId() { return acceptedAnswerId; }</span>
+<span class="nc" id="L150">    public int score() { return score; }</span>
+<span class="nc" id="L151">    public int answerCount() { return answerCount; }</span>
+<span class="nc" id="L152">    public int viewCount() { return viewCount; }</span>
+<span class="fc" id="L153">    public Instant createdAt() { return createdAt; }</span>
+<span class="fc" id="L154">    public Instant updatedAt() { return updatedAt; }</span>
+<span class="nc" id="L155">    public Instant deletedAt() { return deletedAt; }</span>
+<span class="nc" id="L156">    public long version() { return version; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
