@@ -9,7 +9,7 @@
 | --- | --- |
 | 仓库地址 | https://github.com/hbuas-se-2026fall/cs2412-team06-campus-overflow |
 | 最终标签 | `v1.0-final` 指向 `a55e67b`（已含功能冻结后的缺陷修复 #77 与 Lab8 证据 #74–#80）。标签之后仅合入 D8 个人声明等答辩文档（#81），无代码 / 配置变更，按“冻结后只修缺陷”的约定**不移动代码标签** |
-| main 分支保护规则 | **待管理员截图补入**（Settings → Branches → Branch protection rule）。当前统计用令牌无仓库管理权限，API 读取保护规则返回 404，无法据此判断是否已开启；需由仓库 Owner 在网页确认“禁止直接推送、合并须经批准、CI 须通过”三项并截图，截图命名 `D5-branch-protection.png` 放入本目录 |
+| main 分支保护规则 | 课程组织仓库由教师 / 组织管理员统一管理，学生账号访问 Settings → Branches 与保护规则 API 均返回 **404（无管理权限）**，无法自行截图或确认规则。该项需仓库 Owner / 教师提供 `D5-branch-protection.png`；若答辩前仍无法取得，以本报告第四、六节的 PR 评审记录与 CI 必需检查（后端 / 前端 / Sonar）作为“合并前评审与流水线通过”的旁证，不伪造保护规则截图 |
 | 总提交数（不含合并提交） | **119**（合并提交 43 个，不计入） |
 | 合并的 PR 数 / 关闭的 Issue 数 | **66** 个 PR 已合并（另有 1 个 PR 仍 open）；**15** 个 Issue 已关闭（不含 PR） |
 
@@ -168,7 +168,14 @@ git log --no-merges --date=short --pretty=format:'%ad' main | sort | uniq -c
 | 2026-12-14 | 1 | D8 定稿签名（#81） |
 
 - **代码与测试提交**分布在 2026-10-22 至 12-03 的四个 Sprint 内，每个 Sprint 均有提交、PR 与评审 / 合并记录，非期末集中突击；12-09 之后的高峰主要是答辩文档与部署证据整理。
-- **待补截图（需本人登录 GitHub）**：Insights → Contributors 与 Commit activity 两张图（须带仓库名与时间范围），截图命名 `D5-insights-contributors.png`、`D5-insights-activity.png` 放入本目录。API 统计数字不能替代模板要求的 Insights 截图。
+
+GitHub Insights 截图（2026-12-14 截取，上图为 Contributors 每周提交与成员贡献，下图为 Commit activity 按周提交数）：
+
+![Insights Contributors 贡献者与提交时间线](D5-insights-contributors.png)
+
+![Insights Commit activity 按周提交活动](D5-insights-activity.png)
+
+> 口径说明：Insights 网页显示的成员提交数为 54 / 22 / 17 / 15 / 10，与表 19 本地 `git shortlog --no-merges` 按邮箱归并的 53 / 25 / 17 / 15 / 9 存在 1–3 个差异，源于网页统计的时间窗口、是否计入合并提交以及 GitHub 账号与提交邮箱的关联方式不同。表 19 以可复现的本地 `git` 命令为准，截图作为 GitHub 网页侧的直观佐证。
 
 ## 八、协作问题复盘
 
@@ -189,6 +196,6 @@ git log --no-merges --date=short --pretty=format:'%ad' main | sort | uniq -c
 - [x] 每人提交数 / 合并 PR 数 / Review 数 / 关闭 Issue 数（2026-12-14 GitHub API + git 统计，见表 19）
 - [x] 表 20 两个“请求修改 → 作者修改 → 复审通过”案例（#50、#28），附修改与合并提交
 - [x] 复核 `v1.0-final` 标签：指向 `a55e67b`，标签后仅答辩文档，不移动代码标签
-- [ ] **分支保护规则截图**：需仓库 Owner 在 Settings → Branches 截图（API 令牌无管理权限）
-- [ ] **Insights 截图**：Contributors、Commit activity 两张，需成员登录网页截取
-- [ ] 若教学平台要求 PDF：将本 md 导出为 `D5-Git协作报告.pdf` 后与截图一并上传（模板允许 Markdown 或 PDF）
+- [x] **Insights 截图**：`D5-insights-contributors.png`、`D5-insights-activity.png` 已截取并嵌入第七节
+- [ ] **分支保护规则截图（受限项）**：学生账号访问 Settings → Branches 返回 404，需课程 Owner / 教师提供 `D5-branch-protection.png`；无法取得时以 PR 评审与 CI 检查记录佐证
+- [ ] 若教学平台要求 PDF：将本 md（含截图）导出为 `D5-Git协作报告.pdf` 后上传（模板允许 Markdown 或 PDF）
